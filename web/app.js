@@ -2,7 +2,7 @@ import { parseInstance, startLogin, finishLogin, getSession, fetchYear, fetchAcc
 import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, SHOWABLE } from './stats.js';
 import { buildPayload } from './signals.js';
-import { generateInsights, buildChatPrompt, parseReply } from './ai.js';
+import { buildChatPrompt, parseReply } from './ai.js';
 
 const $ = s => document.querySelector(s);
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -20,9 +20,6 @@ const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}<sma
 const CN_MONTH = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 const toast = (m, ms = 3200) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), ms); };
 
-const KEY_STORE = 'tlr:anthropic-key';
-const getKey = () => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch { return ''; } };
-const setKey = k => { try { k ? sessionStorage.setItem(KEY_STORE, k) : sessionStorage.removeItem(KEY_STORE); } catch {} };
 
 // ---------- 嘟文卡 ----------
 // 头像加载失败时露出下面的首字母
@@ -190,7 +187,7 @@ $('#redoAiBtn').onclick = () => {
 $('#switchBtn').onclick = () => $('#panel').classList.remove('has-archive');
 $('#clearBtn').onclick = async () => {
   await clearArchive();
-  logout(); setKey('');
+  logout();
   archive = data = stats = null;
   showLanding();
   toast('已清空这台设备上保存的嘟文、AI 结果和登录状态');
@@ -210,7 +207,6 @@ function showConsent() {
   $('#peekBox').classList.remove('on');
   $('#pasteBox').classList.remove('on');
   $('#replyBox').value = ''; $('#replyErr').classList.remove('on');
-  $('#apiKey').value = getKey();
   show('consent');
 }
 $('#peekBtn').onclick = () => $('#peekBox').classList.toggle('on');
@@ -239,31 +235,6 @@ $('#useReply').onclick = () => {
   }
 };
 
-$('#apiKey').oninput = e => setKey(e.target.value.trim());
-$('#keyGo').onclick = () => { if (getKey()) runAI(); else $('#apiKey').focus(); };
-
-async function runAI() {
-  show('loading');
-  $('#loadLab').textContent = 'Claude 正在读你的 2026';
-  $('#rewMeta').textContent = '通常需要一两分钟';
-  $('#barFill').style.width = '0%';
-  $('#reel').innerHTML = '';
-  // 等待时随机重放你的嘟文
-  const pool = data.statuses.map(s => ({ text: showableText(s), t: new Date(s.created_at) })).filter(x => x.text);
-  const replay = setInterval(() => { const x = pool[Math.floor(Math.random() * pool.length)]; if (x) reelPush(x.text, x.t); }, 1100);
-  const began = Date.now();
-  const tick = setInterval(() => { $('#barFill').style.width = `${Math.min(95, (Date.now() - began) / 1200)}%`; }, 300);
-  try {
-    stats.ai = await generateInsights(getKey(), payload);
-    persist();
-  } catch (e) {
-    console.error(e);
-    toast(`AI 点评没有生成：${e.message}。先看数据版。`, 5000);
-  } finally {
-    clearInterval(replay); clearInterval(tick);
-  }
-  startStory();
-}
 
 // ---------- 故事卡 ----------
 let idx = 0, timer = null, paused = false, cards = [];

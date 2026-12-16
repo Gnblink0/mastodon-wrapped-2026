@@ -1,10 +1,5 @@
-// 生成洞见的两种方式：
-//   1. 复制给任意 AI：buildChatPrompt() 拼出完整文字，用户粘贴到 Claude / ChatGPT / Gemini 等网页版，再把回答贴回来交给 parseReply()
-//   2. 一键生成：generateInsights() 用用户自己的 Claude API Key（只存在 sessionStorage）直接请求 Anthropic API
+// 生成洞见：buildChatPrompt() 拼出完整文字，用户粘贴到 Claude / ChatGPT / Gemini 等网页版，再把回答贴回来交给 parseReply()
 // 输出必须过校验：数字要能在发送的数据里找到，引用要是用户真写过的原话；不合格的条目直接丢弃。
-
-const SDK_URL = 'https://esm.sh/@anthropic-ai/sdk@1.22.0';
-const MODEL = 'claude-opus-5-5';
 
 const SYSTEM = `你在为一位长毛象（Mastodon）中文用户写 2026 年度总结里的「洞见」。你会收到两部分：代码从 TA 一年嘟文里算出的信号（signals，所有统计数字都在这里），以及 TA 今年全部公开嘟文的原文（toots，每行一条，↩ 开头的是回复别人）。
 
@@ -31,28 +26,6 @@ const SYSTEM = `你在为一位长毛象（Mastodon）中文用户写 2026 年�
 - captions：给几张统计卡各写一句说明，每句不超过 40 个字，要比单纯复述数字多一层意思，而且必须说的是那张卡上的内容：total（总量）、clock（作息与每月曲线）、people（社交圈，要提到回复最多的那个人）、best（年度高光，即 reception 信号里互动最多的那条：说说它为什么会火、或者它说明了你什么，不要复述收藏和转嘟次数）、words（关键词，必须围绕你在 keywords 里挑出的词来写）。
 - keywords：从 words 信号的 candidates 里挑 5 个最能代表 TA 这一年的词，按代表性排序。跳过虚词和泛泛的词（「喜欢」「朋友」「东西」），优先具体的人、物、事、话题。必须原样取自 candidates。
 - closing：给这一年的一句结束语，不超过 30 个字。`;
-
-const STR = { type: 'string' };
-const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['insights', 'theme', 'persona', 'captions', 'keywords', 'closing'],
-  properties: {
-    insights: {
-      type: 'array',
-      items: {
-        type: 'object', additionalProperties: false, required: ['headline', 'body', 'signal_ids', 'quote'],
-        properties: { headline: STR, body: STR, signal_ids: { type: 'array', items: STR }, quote: STR },
-      },
-    },
-    persona: { type: 'object', additionalProperties: false, required: ['title', 'line', 'reasons'], properties: { title: STR, line: STR, reasons: { type: 'array', items: STR } } },
-    captions: {
-      type: 'object', additionalProperties: false, required: ['total', 'clock', 'year', 'people', 'best', 'words'],
-      properties: { total: STR, clock: STR, year: STR, people: STR, best: STR, words: STR },
-    },
-    theme: { type: 'object', additionalProperties: false, required: ['word', 'line', 'from_words'], properties: { word: STR, line: STR, from_words: { type: 'array', items: STR } } },
-    keywords: { type: 'array', items: STR },
-    closing: STR,
-  },
-};
 
 export class AIError extends Error {}
 
@@ -82,39 +55,6 @@ export function parseReply(text, payload) {
   const result = validate(out, payload);
   if (!result.insights.length && !result.persona) throw new AIError('回答里没有可用的内容，换个 AI 试试？');
   return result;
-}
-
-export async function generateInsights(apiKey, payload) {
-  let sdk;
-  try { sdk = await import(SDK_URL); } catch { throw new AIError('加载 Claude SDK 失败，检查一下网络'); }
-  const Anthropic = sdk.default;
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-
-  let res;
-  try {
-    res = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default', // 被安全分类器拒绝时，服务端自动换模型重试
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: renderData(payload) }],
-    });
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new AIError('API Key 无效');
-    if (e instanceof Anthropic.PermissionDeniedError) throw new AIError('这个 Key 没有调用权限');
-    if (e instanceof Anthropic.RateLimitError) throw new AIError('请求太频繁或额度不足，稍后再试');
-    if (e instanceof Anthropic.APIConnectionError) throw new AIError('连不上 Anthropic API');
-    if (e instanceof Anthropic.APIError) throw new AIError(`Claude 返回错误：${e.message}`);
-    throw e;
-  }
-  if (res.stop_reason === 'refusal') throw new AIError('Claude 拒绝了这次请求');
-  if (res.stop_reason === 'max_tokens') throw new AIError('Claude 的回答被截断了');
-  const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
-  let out;
-  try { out = JSON.parse(text); } catch { throw new AIError('Claude 的回答格式不对'); }
-  return validate(out, payload);
 }
 
 // ---------- 校验 ----------
