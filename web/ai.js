@@ -47,7 +47,8 @@ export function buildChatPrompt(payload) {
 
 // 解析用户贴回来的回答：容忍代码块、前后说明文字
 export function parseReply(text, payload) {
-  text = text.replace(/[​-‍⁠﻿]/g, ''); // 网页复制常夹带零宽字符
+  text = text.replace(/[\u200b-\u200d\u2060\ufeff]/g, ''); // 网页复制常夹带零宽字符
+  if (text.includes('【信号】') || text.includes('【今年全部公开嘟文】')) throw new AIError('这是发给 AI 的内容，不是 AI 的回答。先发给 AI，等它写完，再复制它的回答贴回来');
   const start = text.indexOf('{');
   if (start < 0) throw new AIError('没找到 AI 的回答内容，请确认复制了完整的回答');
   // 从第一个 { 开始按括号配对找到 JSON 的结尾，后面 AI 附带的说明（哪怕含有 }）都忽略

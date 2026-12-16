@@ -3,6 +3,7 @@ import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, SHOWABLE } from './stats.js';
 import { buildPayload } from './signals.js';
 import { buildChatPrompt, parseReply } from './ai.js';
+import { encodeSummary, decodeSummary, cardToBlob, SHARE_PREFIX } from './share.js';
 
 const $ = s => document.querySelector(s);
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -155,7 +156,6 @@ async function persist() {
   return saveArchive(archive);
 }
 function showLanding() {
-  clearTimeout(timer);
   const has = !!archive;
   $('#panel').classList.toggle('has-archive', has);
   $('#panel').classList.toggle('has-ai', !!archive?.ai);
@@ -192,7 +192,7 @@ $('#clearBtn').onclick = async () => {
   showLanding();
   toast('已清空这台设备上保存的嘟文、AI 结果和登录状态');
 };
-$('#homeBtn').onclick = () => { setPaused(false); showLanding(); };
+$('#homeBtn').onclick = () => showLanding();
 
 // ---------- 交给 AI ----------
 let payload, prompt;
@@ -201,11 +201,10 @@ function showConsent() {
   payload = buildPayload(data, stats);
   prompt = buildChatPrompt(payload);
   const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : fmt(n);
-  $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条公开嘟文 + 统计信号，共约 ${wan(prompt.length)} 字`;
+  $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条公开、无 CW 的嘟文（约 ${wan(prompt.length)} 字）`;
   // 文字很长时，提示用上下文更长的 AI
   $('#peekBox').textContent = prompt;
   $('#peekBox').classList.remove('on');
-  $('#pasteBox').classList.remove('on');
   $('#replyBox').value = ''; $('#replyErr').classList.remove('on');
   show('consent');
 }
@@ -225,6 +224,15 @@ $('#copyBtn').onclick = async () => {
   const ok = await copyText(prompt);
   toast(ok ? `已复制 ${fmt(prompt.length)} 字，去粘贴给 AI 吧` : '复制失败，请展开「看看内容」手动复制');
 };
+// 点 AI 图标：链接照常在新标签页打开，同时把内容复制好、展开粘贴框
+document.querySelectorAll('.ai-l').forEach(a => a.addEventListener('click', async () => {
+  $('#pasteBox').classList.add('on');
+  toast(await copyText(prompt) ? `已复制，在 ${a.querySelector('b').textContent} 里粘贴发送吧` : '复制失败，请展开「看看内容」手动复制', 5000);
+}));
+$('#pasteClip').onclick = async () => {
+  try { $('#replyBox').value = await navigator.clipboard.readText(); $('#replyBox').focus(); }
+  catch { toast('浏览器不允许读取剪贴板，请长按输入框粘贴'); }
+};
 $('#useReply').onclick = () => {
   try {
     stats.ai = parseReply($('#replyBox').value, payload);
@@ -237,7 +245,7 @@ $('#useReply').onclick = () => {
 
 
 // ---------- 故事卡 ----------
-let idx = 0, timer = null, paused = false, cards = [];
+let idx = 0, cards = [];
 function startStory() { idx = 0; show('story'); renderStory(); }
 
 function monthBars(series, { highlight, height } = {}) {
@@ -247,6 +255,37 @@ function monthBars(series, { highlight, height } = {}) {
   const hi = highlight ?? vals.indexOf(max);
   return `<div class="months" style="${height ? `height:${height}` : ''}">${vals.map((v, i) => `<div><b class="${i === hi ? 'hi' : ''} ${v === 0 ? 'zero' : ''}" style="height:${max ? Math.max(3, (v - floor) / (max - floor) * 100) : 3}%"></b></div>`).join('')}</div>`
     + `<div class="mlab">${vals.map((_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
+}
+
+// 汇总卡用到的数据：故事最后一页和分享链接共用。分享链接只带这些聚合数据，不含任何嘟文正文
+function summaryOf(d) {
+  const ai = d.ai || {};
+  return { n: shortName(d.name), a: d.acct, av: d.avatar || '', p: ai.persona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
+    t: d.total, c: d.chars, l: d.likes, h: d.peakHour, m: d.peakMonth, s: d.streak, cl: ai.closing || '' };
+}
+function profileCard(v) {
+  const field = (k, val, ok) => `<div class="pf-field${ok ? ' ok' : ''}"><span>${k}</span><b>${val}</b></div>`;
+  return `
+    <div class="profile">
+      <div class="pf-banner"><span>2026</span></div>
+      <div class="pf-body">
+        ${avatarHtml({ name: v.n, avatar: v.av }, 'fav pf-av')}
+        <div class="pf-name">${esc(v.n)}</div>
+        <div class="pf-acct">${esc(v.a)}</div>
+        <div class="pf-bio">${v.p ? `今年的我是「${esc(v.p)}」` : `今年的我是一只${esc(v.pf)}`}${v.w ? `，关键词：${esc(v.w)}` : ''}。</div>
+        <div class="pf-counts">
+          <span><b class="num">${fmt(v.t)}</b>嘟文</span>
+          <span><b class="num">${wan(v.c)}</b>字</span>
+          <span><b class="num">${wan(v.l)}</b>喜欢</span>
+        </div>
+        <div class="pf-fields">
+          ${field('最活跃时间', hourName(v.h))}
+          ${field('最活跃月份', `${v.m} 月`)}
+          ${field('最长连续', `${v.s} 天每天都在`, true)}
+        </div>
+      </div>
+    </div>
+    <div class="note sum-foot">${v.cl ? `${esc(v.cl)} · ` : ''}#毛象年度总结</div>`;
 }
 
 function buildCards(d) {
@@ -355,35 +394,14 @@ function buildCards(d) {
     ${ai.persona.reasons?.length ? `<div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
 
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
-  const field = (k, v, ok) => `<div class="pf-field${ok ? ' ok' : ''}"><span>${k}</span><b>${v}</b></div>`;
-  list.push({ h: `
-    <div class="profile">
-      <div class="pf-banner"><span>2026</span></div>
-      <div class="pf-body">
-        ${avatarHtml(meP, 'fav pf-av')}
-        <div class="pf-name">${esc(shortName(d.name))}</div>
-        <div class="pf-acct">${esc(d.acct)}</div>
-        <div class="pf-bio">${ai.persona ? `今年的我是「${esc(ai.persona.title)}」` : `今年的我是一只${esc(d.persona)}`}${theme ? `，关键词：${esc(theme.word)}` : ''}。</div>
-        <div class="pf-counts">
-          <span><b class="num">${fmt(d.total)}</b>嘟文</span>
-          <span><b class="num">${wan(d.chars)}</b>字</span>
-          <span><b class="num">${wan(d.likes)}</b>喜欢</span>
-        </div>
-        <div class="pf-fields">
-          ${field('最活跃时间', hourName(d.peakHour))}
-          ${field('最活跃月份', `${d.peakMonth} 月`)}
-          ${field('最长连续', `${d.streak} 天每天都在`, true)}
-        </div>
-      </div>
-    </div>
-    <div class="note sum-foot">${ai.closing ? `${esc(ai.closing)} · ` : ''}#毛象年度总结</div>` });
+  list.push({ h: profileCard(summaryOf(d)) });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
     <div class="hero acc" style="font-size:36cqw;margin-top:4cqh">2026</div>
     <div class="title" style="margin-top:4cqh">${esc(shortName(d.name))}，<br>你的 2026，<br>倒带完毕。</div>
     <div class="cover-stack"><i></i><i></i><div class="toot"><div class="hd">${avatarHtml(meP)}<div class="nm"><span class="n">${esc(meP.name)}</span><small>${esc(d.acct)}</small></div><span class="tm">${fmt(d.total)} 条</span></div><b></b><b></b><b></b></div></div>
-    <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页</div></div>` });
+    <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页 · 点右侧或左滑翻页</div></div>` });
   return list;
 }
 
@@ -393,19 +411,91 @@ function renderStory() {
   $('#tbName').textContent = shortName(stats.name);
   $('#cards').innerHTML = cards.map((c, i) => `<div class="card ${c.cls || ''} ${i === idx ? 'on' : ''}">${c.h}</div>`).join('');
   $('#prog').innerHTML = cards.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'cur' : ''}"></i>`).join('');
-  $('#story').className = 'screen on ' + (c.cls || '') + (paused ? ' paused' : ''); // 控件跟随当前卡片配色
-  clearTimeout(timer); if (!paused) timer = setTimeout(() => go(1), 7000);
+  $('#story').className = 'screen on ' + (c.cls || ''); // 控件跟随当前卡片配色
 }
-function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) { clearTimeout(timer); return; } idx = ni; renderStory(); }
-function setPaused(p) { paused = p; $('#story').classList.toggle('paused', p); $('#pauseBtn').textContent = p ? '继续' : '暂停'; clearTimeout(timer); }
+// 不自动播放：点左右两侧、左右滑动或方向键翻页
+function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) return; idx = ni; renderStory(); }
 
-$('#next').onclick = () => go(1); $('#prev').onclick = () => go(-1);
+let swipedAt = 0;
+$('#next').onclick = () => { if (Date.now() - swipedAt > 400) go(1); };
+$('#prev').onclick = () => { if (Date.now() - swipedAt > 400) go(-1); };
+let touch = null;
+$('#story').addEventListener('touchstart', e => { touch = e.target.closest('.sheet') ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+$('#story').addEventListener('touchend', e => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+  touch = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { swipedAt = Date.now(); go(dx < 0 ? 1 : -1); }
+});
 document.onkeydown = e => { if (!$('#story').classList.contains('on')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
-$('#pauseBtn').onclick = () => { setPaused(!paused); if (!paused) renderStory(); };
+
+// ---------- 分享 ----------
+const siteUrl = () => location.origin + location.pathname;
+let shareLink = '';
+const shareLinkFor = async withCard => withCard ? siteUrl() + SHARE_PREFIX + await encodeSummary(summaryOf(stats)) : siteUrl();
+function defaultShareText(v, link) {
+  const who = v.p ? `「${v.p}」` : `一只${v.pf}`;
+  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字。\n\n来倒带你的 2026 → ${link}\n#毛象年度总结`;
+}
+const closeShare = () => $('#shareSheet').classList.remove('on');
+$('#shareBtn').onclick = async () => {
+  shareLink = await shareLinkFor($('#shareCard').checked);
+  $('#shareText').value = defaultShareText(summaryOf(stats), shareLink);
+  $('#shareSheet').classList.add('on');
+};
+$('#shareBg').onclick = $('#shareClose').onclick = closeShare;
+// 切换是否附带汇总卡：只替换文字里的链接，保留用户改过的其他文字
+$('#shareCard').onchange = async e => {
+  const next = await shareLinkFor(e.target.checked);
+  const t = $('#shareText').value;
+  $('#shareText').value = t.includes(shareLink) ? t.split(shareLink).join(next) : `${t}\n${next}`;
+  shareLink = next;
+};
+$('#shareCopy').onclick = async () => toast(await copyText($('#shareText').value) ? '已复制，去粘贴吧' : '复制失败，请手动选中文字复制');
+$('#shareMasto').onclick = () => window.open(`https://${data.instance}/share?text=${encodeURIComponent($('#shareText').value)}`, '_blank', 'noopener');
+
+let shotBusy = false;
+async function currentCardFile() {
+  const blob = await cardToBlob($('#cards .card.on'));
+  return new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
+}
+$('#shareImg').onclick = async () => {
+  if (shotBusy) return; shotBusy = true;
+  toast('正在生成图片…', 8000);
+  try {
+    const file = await currentCardFile();
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('图片已保存');
+  } catch (e) { console.error(e); toast('图片生成失败，可以直接截屏'); }
+  finally { shotBusy = false; }
+};
+// 手机上调起系统分享：能带图就带图，否则只分享文字和链接
+$('#shareNative').onclick = async () => {
+  const text = $('#shareText').value;
+  if (!navigator.share) return toast(await copyText(text) ? '这个浏览器不支持系统分享，已复制文字' : '这个浏览器不支持系统分享');
+  try {
+    let file = null;
+    try { file = await currentCardFile(); } catch (e) { console.error(e); }
+    await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { files: [file], text } : { text });
+  } catch (e) { if (e.name !== 'AbortError') toast('分享没有成功'); }
+};
+
+// 别人打开分享链接：只读展示汇总卡
+async function showShared(code) {
+  try { $('#sharedCard').innerHTML = profileCard(await decodeSummary(code)); show('shared'); return true; }
+  catch (e) { console.error(e); return false; }
+}
 
 // ---------- 启动：只有从授权页回来时才自动拉取；刷新则停在落地页 ----------
 const prev = getSession();
 if (prev) { $('#instance').value = prev.instance; $('#instance').dispatchEvent(new Event('input')); }
-loadArchive().then(a => { archive = a; return finishLogin(); })
-  .then(sess => { if (sess) load(sess); else showLanding(); })
-  .catch(e => { showLanding(); landErr(e.message); });
+async function boot() {
+  try { archive = await loadArchive(); const sess = await finishLogin(); if (sess) load(sess); else showLanding(); }
+  catch (e) { showLanding(); landErr(e.message); }
+}
+// 带分享码打开时先展示别人的汇总卡；点「倒带我的 2026」再进入正常流程
+const sharedCode = location.hash.startsWith(SHARE_PREFIX) && location.hash.slice(SHARE_PREFIX.length);
+$('#sharedGo').onclick = () => { history.replaceState(null, '', siteUrl()); boot(); };
+if (!sharedCode) boot();
+else showShared(sharedCode).then(ok => { if (!ok) { history.replaceState(null, '', siteUrl()); boot(); } });
