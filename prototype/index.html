@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>时间线倒带 2026 · 原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* 视觉方向见 DESIGN.md：毛象紫是唯一品牌色；界面安静（白底、细线、无 emoji 装饰），个性交给「被翻出来的嘟文」这个实物意象和文案。 */
+:root{
+  --paper:#f6f5f2; --white:#fff; --ink:#18171d; --mute:#8b8893; --line:rgba(24,23,29,.12);
+  --brand:#6364ff; --brand-ink:#4a3fd6; --brand-soft:#ecebff; --night:#1c1938;
+  --sans:'Noto Sans SC','PingFang SC',system-ui,sans-serif;
+  --serif:'Noto Serif SC','Songti SC',serif;
+  --num:'Inter Tight','Noto Sans SC',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);color:var(--ink);display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
+  background:var(--paper)}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+
+/* 桌面端背景：一堆歪着放的空白卡片 */
+#deck{position:fixed;inset:-40px;display:grid;grid-template-columns:repeat(auto-fill,150px);gap:28px 34px;padding:20px;pointer-events:none}
+#deck i{height:190px;background:#ecebe7;border-radius:6px}
+@media (max-width:600px){#deck{display:none}}
+
+/* 9:16 舞台 */
+#stage{position:relative;width:min(100vw,calc(100dvh*9/16));height:min(100dvh,calc(100vw*16/9));overflow:hidden;container-type:size;background:var(--paper)}
+@media (min-width:600px){#stage{height:min(92dvh,calc(100vw*16/9));width:calc(min(92dvh,calc(100vw*16/9))*9/16);border-radius:14px;box-shadow:0 1px 0 var(--line),0 30px 80px rgba(28,25,56,.18)}}
+
+/* 主题变量 */
+.screen,.card{--bg:var(--paper);--fg:var(--ink);--sub:var(--mute);--rule:var(--line);--acc:var(--brand-ink);background:var(--bg);color:var(--fg)}
+.white{--bg:var(--white)}
+.soft{--bg:var(--brand-soft)}
+.brand{--bg:var(--brand);--fg:#fff;--sub:rgba(255,255,255,.72);--rule:rgba(255,255,255,.28);--acc:#fff}
+.night{--bg:var(--night);--fg:#efedf8;--sub:#9a96b8;--rule:rgba(239,237,248,.16);--acc:#a5a6ff}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:5cqh 7cqw}
+.screen.on{display:flex}
+
+/* 排版 */
+.lab{font-family:var(--mono);font-size:2.6cqw;letter-spacing:.06em;color:var(--sub)}
+.acc{color:var(--acc)}
+.num{font-family:var(--num);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero{font-family:var(--num);font-weight:700;font-size:30cqw;line-height:.85;letter-spacing:-.05em}
+.title{font-weight:900;font-size:8.4cqw;line-height:1.3;letter-spacing:.01em}
+.body{font-size:3.7cqw;line-height:1.75;color:var(--sub)}
+.quip{margin-top:auto;padding-top:2.2cqh;border-top:1px solid var(--rule);font-family:var(--serif);font-weight:500;font-size:4.5cqw;line-height:1.8}
+.quip .sub{display:block;margin-top:.8cqh;font-family:var(--sans);font-weight:400;font-size:3.4cqw;color:var(--sub)}
+.note{font-family:var(--mono);font-size:2.5cqw;color:var(--sub);line-height:1.8}
+
+/* 按钮与表单（参照：干净、扁平、一种主色） */
+.btn{height:6.4cqh;border-radius:2cqw;background:var(--brand);color:#fff;font-weight:700;font-size:3.9cqw;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;gap:2cqw;box-shadow:0 6px 16px rgba(99,100,255,.28);transition:transform .12s}
+.btn:active{transform:scale(.98)}
+.btn.line{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--rule)}
+.brand .btn:not(.line),.night .btn:not(.line){background:#fff;color:var(--brand-ink);box-shadow:none}
+.panel{background:#fff;border-radius:3cqw;padding:3cqh 5.5cqw;border-top:3px solid var(--brand);box-shadow:0 1px 0 var(--line),0 10px 30px rgba(28,25,56,.07);display:flex;flex-direction:column;gap:1.4cqh}
+.flab{font-size:3.4cqw;font-weight:700;color:var(--brand-ink);margin-top:.6cqh}
+.inp{display:flex;align-items:center;background:#f4f4f6;border-radius:2cqw;height:6cqh;padding:0 3.5cqw;font-family:var(--mono);font-size:3.8cqw}
+.inp span{color:#b4b2bb}
+.inp input{flex:1;border:0;outline:0;font:inherit;background:none;min-width:0;color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:2.5cqw}
+.seg button{height:5.6cqh;border-radius:2cqw;background:#f4f4f6;color:var(--mute);font-size:3.5cqw;font-weight:700}
+.seg button.on{background:var(--brand);color:#fff;box-shadow:0 4px 12px rgba(99,100,255,.25)}
+.err{font-size:3.2cqw;color:#d8433b;display:none}
+.err.on{display:block}
+
+/* 落地页主视觉：一叠被翻出来的嘟文 */
+.kv-title{font-weight:900;font-size:10.5cqw;line-height:1.05;letter-spacing:-.01em;color:var(--brand-ink)}
+.kv-title small{display:block;font-family:var(--mono);font-weight:500;font-size:2.7cqw;letter-spacing:.32em;color:var(--brand);margin-top:1.2cqh}
+.pile{position:relative;flex:1;min-height:0;margin:3cqh -2cqw 2cqh}
+.pile .toot{position:absolute;width:60cqw;padding:1.6cqh 3.6cqw 1.8cqh}
+.pile .toot .hd{margin-bottom:.8cqh}
+.pile .toot .tx{font-size:3.8cqw;line-height:1.6}
+.pile .toot .img{height:4.5cqh}
+/* 毛象原生元素：转嘟头、CW、图片 ALT、已编辑 —— 象友一眼认得出来 */
+.toot .bst{font-size:2.7cqw;color:var(--mute);margin:-.4cqh 0 1cqh;font-weight:500}
+.toot .cw{display:flex;align-items:center;gap:2cqw;font-size:3.6cqw}
+.toot .cw span{flex:1}
+.toot .cw button{font-size:2.6cqw;font-weight:700;color:var(--brand-ink);background:var(--brand-soft);border-radius:1cqw;padding:.5cqh 2.2cqw}
+.toot .img{position:relative;height:8cqh;border-radius:1.6cqw;margin-top:1.2cqh;background:linear-gradient(135deg,#e7e4dc,#d8d4ca)}
+.toot .img b{position:absolute;left:1.6cqw;bottom:1.6cqw;font-family:var(--mono);font-size:2.2cqw;background:rgba(24,23,29,.72);color:#fff;border-radius:.8cqw;padding:.2cqh 1.4cqw}
+
+/* 嘟文实物卡 */
+.toot{background:#fff;color:var(--ink);border-radius:2.6cqw;padding:2cqh 4cqw 2.2cqh;box-shadow:0 1px 0 rgba(24,23,29,.06),0 10px 26px rgba(28,25,56,.10)}
+.toot .hd{display:flex;align-items:center;gap:2.2cqw;margin-bottom:1.2cqh}
+.toot .av{width:7.5cqw;height:7.5cqw;border-radius:1.8cqw;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:900;font-size:3.4cqw;flex:none}
+.toot .nm{font-weight:700;font-size:3.4cqw;line-height:1.2}
+.toot .nm small{display:block;font-family:var(--mono);font-weight:400;font-size:2.3cqw;color:var(--mute)}
+.toot .tm{margin-left:auto;font-family:var(--mono);font-size:2.3cqw;color:var(--mute);align-self:flex-start}
+.toot .tx{font-family:var(--serif);font-weight:500;font-size:4.3cqw;line-height:1.7}
+.toot .ft{display:flex;gap:5cqw;margin-top:1.4cqh;font-family:var(--mono);font-size:2.6cqw;color:var(--mute)}
+.toot .ft b{color:var(--ink);font-weight:500}
+
+/* 加载 */
+#loading{justify-content:center}
+.counter{font-size:28cqw;line-height:.9;margin:2cqh 0 1cqh}
+.bar{height:3px;border-radius:3px;background:var(--rule);margin:5cqh 0 2cqh;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+
+/* 故事 */
+#story{padding:0}
+.prog{position:absolute;top:2.2cqh;left:6cqw;right:6cqw;display:flex;gap:1.2cqw;z-index:5}
+.prog i{flex:1;height:3px;border-radius:3px;background:var(--rule);overflow:hidden}
+.prog i::after{content:'';display:block;height:100%;width:0;background:var(--fg)}
+.prog i.done::after{width:100%}
+.prog i.cur::after{animation:fill 7s linear forwards}
+.paused .prog i.cur::after{animation-play-state:paused}
+@keyframes fill{to{width:100%}}
+.topbar{position:absolute;top:4cqh;left:6cqw;right:6cqw;display:flex;align-items:center;gap:3cqw;z-index:5;font-size:3cqw;color:var(--sub)}
+.topbar b{color:var(--fg);font-size:3.4cqw}
+.topbar .sp{flex:1}
+.mini-seg{display:flex;padding:.5cqw;border-radius:2cqw;box-shadow:inset 0 0 0 1px var(--rule)}
+.mini-seg span{padding:.6cqh 2.4cqw;border-radius:1.6cqw;font-weight:700}
+.mini-seg span.on{background:var(--fg);color:var(--bg)}
+#pauseBtn{font-family:var(--mono);font-size:2.6cqw;padding:.6cqh 0}
+.card{position:absolute;inset:0;padding:11cqh 7cqw 6cqh;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .3s}
+.card.on{opacity:1}
+.card.on>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+.card.on>*:nth-child(2){animation-delay:.06s}.card.on>*:nth-child(3){animation-delay:.12s}.card.on>*:nth-child(4){animation-delay:.18s}.card.on>*:nth-child(5){animation-delay:.24s}.card.on>*:nth-child(n+6){animation-delay:.3s}
+@keyframes rise{from{opacity:0;transform:translateY(1.2cqh)}}
+.tap{position:absolute;top:9cqh;bottom:0;width:35%;z-index:3}
+.tap.l{left:0}.tap.r{right:0}
+
+/* 卡片元素 */
+.row-b{display:flex;align-items:baseline;gap:2.5cqw}
+.unit{font-size:5cqw;font-weight:700}
+.tri{display:flex;height:1.2cqh;margin:4cqh 0 2cqh;gap:.6cqw}
+.tri div{border-radius:1cqw}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.cols>div+div{padding-left:3cqw;border-left:1px solid var(--rule)}
+.cols .num{display:block;font-size:8.5cqw;line-height:1.15}
+.key{display:inline-block;width:2cqw;height:2cqw;border-radius:.5cqw;margin-right:1.2cqw;vertical-align:-.1em}
+.persona{font-weight:900;font-size:15cqw;line-height:1.1;margin-top:1cqh}
+.heat{display:grid;grid-template-columns:repeat(24,1fr);gap:.7cqw;margin:4cqh 0 1.2cqh}
+.heat i{aspect-ratio:1;border-radius:30%;background:var(--acc)}
+.axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:2.4cqw;color:var(--sub)}
+.months{display:flex;align-items:flex-end;height:24cqh;margin:4cqh 0 1.2cqh;gap:1.4cqw}
+.months div{flex:1;display:flex;height:100%;align-items:flex-end}
+.months b{width:100%;border-radius:1cqw 1cqw .4cqw .4cqw;background:#d9d8e8}
+.months b.hi{background:var(--brand)}
+.months b.zero{height:.6cqh!important;background:transparent;border-top:2px dotted var(--mute)}
+.mlab{display:flex;gap:1.4cqw;font-family:var(--mono);font-size:2.3cqw;color:var(--sub)}
+.mlab span{flex:1;text-align:center}
+.pair{display:grid;grid-template-columns:1fr 1fr;margin-top:3.5cqh}
+.pair>div+div{padding-left:5cqw;border-left:1px solid var(--rule)}
+.pair .num{display:block;font-size:11cqw;line-height:1.05}
+.pair .num small{font-family:var(--sans);font-size:4cqw;font-weight:700;margin-left:.6cqw}
+.list{margin-top:3cqh;display:flex;flex-direction:column;gap:1.4cqh}
+.li{display:grid;grid-template-columns:7cqw 10cqw 1fr auto;align-items:center;gap:2.5cqw;background:#fff;border-radius:2.6cqw;padding:1.6cqh 4cqw;box-shadow:0 1px 0 var(--line)}
+.li .rk{font-family:var(--num);font-weight:700;font-size:5cqw;color:var(--mute)}
+.li .av{width:10cqw;height:10cqw;border-radius:2.4cqw;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:900;font-size:4cqw}
+.li:first-child .av{background:var(--brand)}
+.li b{font-size:4.2cqw}
+.li small{display:block;font-family:var(--mono);font-size:2.3cqw;color:var(--mute);margin-top:.3cqh}
+.li .ct{text-align:right;font-size:6.5cqw;line-height:1}
+.li .ct small{font-family:var(--sans);font-size:2.4cqw}
+.kv{display:flex;align-items:baseline;gap:2cqw;font-size:3.6cqw;padding:1.5cqh 0;border-bottom:1px solid var(--rule)}
+.kv .k{color:var(--sub);flex:none}
+.kv .sp{flex:1}
+.kv .v{font-weight:700}
+.big-word{display:flex;align-items:baseline;gap:4cqw;margin-top:2.5cqh}
+.big-word b{font-size:28cqw;font-weight:900;line-height:1;color:var(--brand-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:1.8cqw;margin-top:2.5cqh}
+.chips span{background:#fff;border-radius:1.8cqw;padding:1cqh 3cqw;font-size:3.8cqw;font-weight:700;box-shadow:0 1px 0 var(--line)}
+.chips span .num{font-size:3cqw;color:var(--mute);margin-left:1.4cqw;font-weight:600}
+.tags{margin-top:2.2cqh;font-size:3.5cqw;color:var(--sub);line-height:1.8}
+.verdict{font-weight:900;line-height:1.12;letter-spacing:-.01em;margin-top:3cqh}
+.summary{background:#fff;border-radius:3cqw;padding:3cqh 5cqw;margin-top:2.5cqh;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(28,25,56,.08);border-top:3px solid var(--brand)}
+.summary .kv{padding:1.2cqh 0;font-size:3.4cqw}
+.summary .kv:last-child{border-bottom:0}
+.endrow{display:flex;justify-content:space-between;align-items:flex-end;gap:4cqw;margin-top:auto}
+
+/* 弹窗 */
+.toast{position:absolute;left:50%;top:11cqh;transform:translateX(-50%);background:var(--ink);color:#fff;padding:1.3cqh 4.5cqw;border-radius:2cqw;font-size:3.3cqw;z-index:30;opacity:0;transition:opacity .2s;white-space:nowrap}
+.toast.on{opacity:1}
+
+/* 原型调试面板（不属于产品） */
+#debug{position:fixed;right:12px;bottom:12px;background:#fff;border-radius:8px;padding:10px 12px;font:12px system-ui,sans-serif;z-index:99;box-shadow:0 8px 30px #0003;display:flex;flex-direction:column;gap:6px;max-width:210px}
+#debug b{font-size:11px;color:#888}
+#debug select,#debug button{font-size:12px;padding:4px;border:1px solid #ccc;border-radius:6px;background:#fafafa}
+@media (max-width:600px){#debug{transform:scale(.85);transform-origin:bottom right;opacity:.85}}
+</style>
+</head>
+<body>
+<div id="deck"></div>
+<div id="stage">
+
+  <!-- 1. 落地页：主视觉 + 表单（语气在这里选，省掉一步） -->
+  <section class="screen on" id="landing">
+    <div class="kv-title">时间线倒带<small>MASTODON · 2026</small></div>
+    <div class="pile" id="pile"></div>
+    <div class="panel">
+      <div class="flab">你所在的实例</div>
+      <div class="inp"><span>https://</span><input id="instance" value="m.cmx.im" autocomplete="off" spellcheck="false"></div>
+      <div class="err" id="landErr">找不到这个实例，检查一下拼写？</div>
+      <button class="btn" id="loginBtn" style="margin-top:1cqh">去 m.cmx.im 授权 →</button>
+    </div>
+    <p class="note" style="text-align:center;margin-top:1.6cqh">只在你的浏览器里运行 · 不经过任何服务器 · 不读私信</p>
+  </section>
+
+  <!-- 2. 加载 -->
+  <section class="screen night" id="loading">
+    <div class="lab">正在翻阅你的 2026</div>
+    <div class="num counter" id="cnt">0</div>
+    <div style="font-size:5cqw;font-weight:700">条嘟文</div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="body" id="loadMsg">从十二月往回翻</div>
+  </section>
+
+  <!-- 3. 故事 -->
+  <section class="screen" id="story">
+    <div class="prog" id="prog"></div>
+    <div class="topbar"><b id="tbName"></b><span class="sp"></span><button id="pauseBtn">暂停</button></div>
+    <div id="cards"></div>
+    <button class="tap l" id="prev" aria-label="上一页"></button>
+    <button class="tap r" id="next" aria-label="下一页"></button>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<div id="debug">
+  <b>原型调试（非产品）</b>
+  <label>数据场景 <select id="scenario"><option value="normal">正常用户（1,284 条）</option><option value="quiet">安静用户（6 条）</option><option value="error">实例不存在</option></select></label>
+  <button id="restart">↺ 从头开始</button>
+</div>
+
+<script>
+// ---------- 模拟数据 ----------
+const MOCK = {
+  normal:{
+    name:'摸鱼的猫', acct:'@fishcat@m.cmx.im',
+    total:1284, original:612, replies:503, boost:169, chars:98420,
+    first:{text:'新年第一嘟：今年要少熬夜、多读书、少刷毛象。', time:'2026-01-01 00:03'},
+    peakHour:1, nightShare:38, persona:'夜猫子',
+    months:[88,102,141,96,12,0,74,163,120,131,201,156], peakMonth:11, gap:{from:'5月19日',to:'6月27日',days:39},
+    reply:[{n:'豆腐脑',h:'@tofu@alive.bar',c:142},{n:'鸽子精',h:'@pigeon@m.cmx.im',c:97},{n:'Rin',h:'@rin@mastodon.social',c:61}],
+    boostTop:{n:'今日新闻机器人',c:44}, favTop:{n:'豆腐脑',c:318},
+    best:{text:'人类的悲欢并不相通，我只觉得周一早上的地铁吵闹。',time:'2026-08-11 08:42',fav:412,boost:189,reply:37},
+    words:[['猫',213],['上班',142],['好困',87],['睡觉',80],['咖啡',71],['周末',64],['下雨',58],['电影',51],['火锅',47]],
+    tags:['#猫猫','#读书','#今日份摸鱼'], emoji:['😭','🐈','☕']
+  },
+  quiet:{ name:'路过的人', acct:'@passby@m.cmx.im', total:6, quiet:true }
+};
+
+// ---------- 说明文字：只陈述数据，不预设梗（LLM 判词在 v1.1） ----------
+const C = {
+  total:d=>`平均每天 ${(d.total/350).toFixed(1)} 条，一共写下 ${d.chars.toLocaleString()} 个字。`,
+  first:d=>`从这一条开始，你又发了 ${(d.total-1).toLocaleString()} 条。`,
+  clock:d=>`你最常在凌晨 ${d.peakHour} 点发嘟；全年 ${d.nightShare}% 的嘟文发在 0–6 点。`,
+  year:d=>`${d.peakMonth} 月发了 ${d.months[d.peakMonth-1]} 条，是全年最多的一个月。${d.gap.from}到${d.gap.to}，你有 ${d.gap.days} 天没有发嘟。`,
+  people:d=>`你和${d.reply[0].n}之间，来回了 ${d.reply[0].c} 次回复。`,
+  best:d=>`${d.best.fav} 次收藏、${d.best.boost} 次转嘟，是你全年互动最多的一条。`,
+  words:d=>`「${d.words[0][0]}」出现了 ${d.words[0][1]} 次，比第二名多 ${d.words[0][1]-d.words[1][1]} 次。`,
+  quiet:d=>`今年你发了 ${d.total} 条嘟文。`
+};
+
+let scenario='normal', idx=0, timer=null, paused=false, cards=[];
+const $=s=>document.querySelector(s);
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=n=>n.toLocaleString();
+const toot=(d,t,style='')=>`<div class="toot" style="${style}">${t.boostBy?`<div class="bst">↻ ${t.boostBy} 转嘟了</div>`:''}<div class="hd"><div class="av">${d.name[0]}</div><div class="nm">${d.name}<small>${d.acct}</small></div><span class="tm">${t.time}${t.edited?' · 已编辑':''}</span></div>${t.cw?`<div class="cw"><span>${t.cw}</span><button>展开</button></div>`:`<div class="tx">${t.text}</div>`}${t.alt?'<div class="img"><b>ALT</b></div>':''}${t.fav?`<div class="ft"><span>回复 <b>${t.reply}</b></span><span>转嘟 <b>${t.boost}</b></span><span>收藏 <b>${t.fav}</b></span></div>`:''}</div>`;
+
+// 落地页主视觉：几条歪放的嘟文 + 批注
+(function pile(){
+  const me={name:'你',acct:'@you@m.cmx.im'}, tofu={name:'豆腐脑',acct:'@tofu@alive.bar'};
+  $('#pile').innerHTML=
+    toot(tofu,{boostBy:'你',text:'今年第一条嘟，还记得吗？',time:'1月1日'},'left:2cqw;top:0;transform:rotate(-2.5deg)')+
+    toot(me,{cw:'NSFW',time:'周一 09:47'},'right:0;top:14cqh;transform:rotate(2deg)')+
+    toot(me,{text:'楼下的猫今天也来了。',alt:true,edited:true,time:'03:12'},'left:5cqw;top:25cqh;transform:rotate(-1deg)');
+})();
+document.getElementById('deck').innerHTML=Array.from({length:90},(_,i)=>`<i style="transform:rotate(${((i*53)%9-4)*.6}deg) translateY(${(i*29)%22}px)"></i>`).join('');
+
+// ---------- 卡片构建 ----------
+function buildCards(){
+  const d=MOCK[scenario], q=k=>C[k](d);
+  if(d.quiet) return [
+    {cls:'brand',label:'开场',h:`<div class="lab">MASTODON · 2026</div><div class="title" style="margin-top:4cqh;font-size:11cqw">嗨，${d.name}。</div><div class="body" style="margin-top:2cqh">今年的总结，有点短。</div><div class="endrow"><div class="note">${d.acct}<br>数据截至 12.16</div></div>`},
+    {cls:'white',label:'总量',h:`<div class="lab">全年嘟文</div><div class="row-b" style="margin-top:3cqh"><span class="hero acc">${d.total}</span><span class="unit">条</span></div><div class="quip">${q('quiet')}</div>`},
+    {cls:'brand',label:'结尾',h:`<div class="lab">MASTODON · 2026</div><div class="verdict" style="font-size:13cqw">2027 年<br>时间线见。</div><div class="endrow"><div class="note">${d.acct}<br>#毛象年度总结</div></div>`}
+  ];
+  const hmax=Math.max(...d.months);
+  const heat=[...Array(7*24)].map((_,i)=>{const h=i%24;const base=h<3?0.9:h<7?0.15:h>=22?0.75:h>=12&&h<14?0.55:0.3;return Math.min(1,base*(0.6+((i*37)%17)/20))});
+  return [
+    {cls:'brand',label:'开场',h:`
+      <div class="lab">MASTODON · 2026 年度总结</div>
+      <div class="hero acc" style="font-size:36cqw;margin-top:4cqh">2026</div>
+      <div class="title" style="margin-top:4cqh">${d.name}，<br>你的 2026，<br>倒带完毕。</div>
+      <div class="endrow"><div class="note">${d.acct}<br>数据截至 12.16 · 共 9 页</div></div>`},
+    {cls:'white',label:'总量',h:`
+      <div class="lab">今年你一共发了</div>
+      <div class="row-b" style="margin-top:3cqh"><span class="hero">${fmt(d.total)}</span><span class="unit">条</span></div>
+      <div class="tri"><div style="flex:${d.original};background:var(--brand)"></div><div style="flex:${d.replies};background:#c9c8ff"></div><div style="flex:${d.boost};background:var(--ink)"></div></div>
+      <div class="cols">
+        <div><span class="lab"><i class="key" style="background:var(--brand)"></i>原创</span><span class="num">${d.original}</span></div>
+        <div><span class="lab"><i class="key" style="background:#c9c8ff"></i>回复</span><span class="num">${d.replies}</span></div>
+        <div><span class="lab"><i class="key" style="background:var(--ink)"></i>转嘟</span><span class="num">${d.boost}</span></div>
+      </div>
+      <div class="quip">${q('total')}</div>`},
+    {label:'第一条',h:`
+      <div class="lab">2026 年的第一条嘟</div>
+      <div class="title" style="margin-top:1.5cqh">元旦零点零三分，<br>你说：</div>
+      <div style="margin:4cqh 1cqw 0;transform:rotate(-1.5deg)">${toot(d,d.first)}</div>
+      <div class="quip">${q('first')}</div>`},
+    {cls:'night',label:'作息',h:`
+      <div class="lab">你的作息人格</div>
+      <div class="persona">${d.persona}</div>
+      <div class="heat">${heat.map(v=>`<i style="opacity:${(0.1+v*.9).toFixed(2)}"></i>`).join('')}</div>
+      <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23 时</span></div>
+      <div class="quip">${q('clock')}</div>`},
+    {cls:'white',label:'年度曲线',h:`
+      <div class="lab">你的 2026 曲线</div>
+      <div class="months">${d.months.map((v,i)=>`<div><b class="${i+1===d.peakMonth?'hi':''} ${v===0?'zero':''}" style="height:${Math.max(2,v/hmax*100)}%"></b></div>`).join('')}</div>
+      <div class="mlab">${d.months.map((_,i)=>`<span>${i+1}</span>`).join('')}</div>
+      <div class="pair">
+        <div><span class="lab">最活跃</span><span class="num acc">11<small>月</small></span><span class="note">${d.months[10]} 条</span></div>
+        <div><span class="lab">最长沉默</span><span class="num">${d.gap.days}<small>天</small></span><span class="note">${d.gap.from}起</span></div>
+      </div>
+      <div class="quip">${q('year')}</div>`},
+    {label:'社交圈',h:`
+      <div class="lab">和你聊得最多的人</div>
+      <div class="list">${d.reply.map((p,i)=>`<div class="li"><span class="rk">${pad(i+1)}</span><div class="av">${p.n[0]}</div><div><b>${p.n}</b><small>${p.h}</small></div><span class="ct num">${p.c}<small> 次</small></span></div>`).join('')}</div>
+      <div style="margin-top:2cqh">
+        <div class="kv"><span class="k">你转嘟最多</span><span class="sp"></span><span class="v">${d.boostTop.n} · <span class="num">${d.boostTop.c}</span></span></div>
+        <div class="kv"><span class="k">收藏你最多</span><span class="sp"></span><span class="v">${d.favTop.n} · <span class="num">${d.favTop.c}</span></span></div>
+      </div>
+      <div class="quip">${q('people')}</div>`},
+    {cls:'soft',label:'高光',h:`
+      <div class="lab">年度高光</div>
+      <div class="title" style="margin-top:1.5cqh">你今年最出圈的<br>一条嘟</div>
+      <div style="margin:4cqh 0 0;transform:rotate(1.5deg)">${toot(d,d.best)}</div>
+      <div class="quip">${q('best')}</div>`},
+    {cls:'white',label:'关键词',h:`
+      <div class="lab">年度关键词</div>
+      <div class="big-word"><b>${d.words[0][0]}</b><span class="note">出现 <span class="num" style="font-size:7cqw;color:var(--fg)">${d.words[0][1]}</span> 次</span></div>
+      <div class="chips">${d.words.slice(1).map(w=>`<span style="background:var(--paper)">${w[0]}<span class="num">${w[1]}</span></span>`).join('')}</div>
+      <div class="tags">${d.tags.join('　')}　${d.emoji.join(' ')}</div>
+      <div class="quip">${q('words')}</div>`},
+    {label:'总结',h:`
+      <div class="lab">MASTODON · 2026 年度总结</div>
+      <div class="title" style="margin-top:2cqh">${d.name}</div>
+      <div class="note">${d.acct}</div>
+      <div class="summary">
+        <div class="kv"><span class="k">全年嘟文</span><span class="sp"></span><span class="v num">${fmt(d.total)}</span></div>
+        <div class="kv"><span class="k">最活跃时段</span><span class="sp"></span><span class="v">凌晨 ${d.peakHour} 点</span></div>
+        <div class="kv"><span class="k">话最多的月份</span><span class="sp"></span><span class="v">十一月</span></div>
+        <div class="kv"><span class="k">头号嘟友</span><span class="sp"></span><span class="v">${d.reply[0].n}</span></div>
+        <div class="kv"><span class="k">年度关键词</span><span class="sp"></span><span class="v">${d.words.slice(0,3).map(w=>w[0]).join(' · ')}</span></div>
+      </div>
+      <div class="endrow"><div class="note">#毛象年度总结 · wrapped.example</div></div>`}
+  ];
+}
+
+function renderStory(){
+  cards=buildCards();
+  const d=MOCK[scenario], c=cards[idx];
+  $('#tbName').textContent=d.name;
+  $('#cards').innerHTML=cards.map((c,i)=>`<div class="card ${c.cls||''} ${i===idx?'on':''}">${c.h}</div>`).join('');
+  $('#prog').innerHTML=cards.map((_,i)=>`<i class="${i<idx?'done':i===idx?'cur':''}"></i>`).join('');
+  // 故事层控件跟随当前卡片的配色
+  $('#story').className='screen on '+(c.cls||'')+(paused?' paused':'');
+  clearTimeout(timer); if(!paused) timer=setTimeout(()=>go(1),7000);
+}
+function go(n){const ni=idx+n; if(ni<0||ni>=cards.length){clearTimeout(timer);return} idx=ni; renderStory()}
+function setPaused(p){paused=p;$('#story').classList.toggle('paused',p);$('#pauseBtn').textContent=p?'继续':'暂停';clearTimeout(timer)}
+
+// ---------- 流程 ----------
+$('#instance').oninput=e=>{$('#loginBtn').textContent=`去 ${e.target.value.trim()||'你的实例'} 授权 →`};
+$('#loginBtn').onclick=()=>{
+  const inst=$('#instance').value.trim();
+  if(scenario==='error'||!inst.includes('.')){$('#landErr').classList.add('on');return}
+  $('#landErr').classList.remove('on');
+  toast(`（模拟）跳转到 ${inst} 授权页…`);
+  setTimeout(startLoading,900);
+};
+function startLoading(){
+  show('loading');
+  const total=MOCK[scenario==='quiet'?'quiet':'normal'].total; let n=0;
+  const msgs=['从十二月往回翻','翻到了夏天','你五月好像很安静','快到一月一日了','在数你和谁聊得最多','翻完了'];
+  const iv=setInterval(()=>{n=Math.min(total,n+Math.ceil(total/40));$('#cnt').textContent=fmt(n);$('#barFill').style.width=(n/total*100)+'%';$('#loadMsg').textContent=msgs[Math.min(5,Math.floor(n/total*6))];if(n>=total){clearInterval(iv);setTimeout(()=>{idx=0;show('story');renderStory()},500)}},60);
+}
+$('#next').onclick=()=>go(1); $('#prev').onclick=()=>go(-1);
+document.onkeydown=e=>{if(!$('#story').classList.contains('on'))return; if(e.key==='ArrowRight')go(1); if(e.key==='ArrowLeft')go(-1)};
+$('#pauseBtn').onclick=()=>{setPaused(!paused);if(!paused)renderStory()};
+$('#scenario').onchange=e=>{scenario=e.target.value;restart()};
+$('#restart').onclick=restart;
+function restart(){clearTimeout(timer);idx=0;setPaused(false);$('#landErr').classList.remove('on');show('landing')}
+</script>
+</body>
+</html>

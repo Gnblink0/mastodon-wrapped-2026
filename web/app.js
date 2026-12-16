@@ -1,0 +1,426 @@
+import { parseInstance, startLogin, finishLogin, getSession, fetchYear, fetchAccounts, logout, MastodonError } from './mastodon.js';
+import { loadArchive, saveArchive, clearArchive } from './store.js';
+import { computeStats, stripHtml, SHOWABLE } from './stats.js';
+import { buildPayload } from './signals.js';
+import { generateInsights, buildChatPrompt, parseReply } from './ai.js';
+
+const $ = s => document.querySelector(s);
+const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+const pad = n => String(n).padStart(2, '0');
+const fmt = n => n.toLocaleString('zh-CN');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const md = d => `${d.getMonth() + 1}月${d.getDate()}日`;
+const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const mmdd = d => `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+const hourName = h => h < 6 ? `凌晨 ${h} 点` : h < 12 ? `上午 ${h} 点` : h < 13 ? '中午 12 点' : h < 18 ? `下午 ${h - 12} 点` : `晚上 ${h - 12} 点`;
+// 标题里用短名：颜文字、波浪线之前的部分，太长就截断
+const shortName = n => { const head = n.split(/[\s~～|｜·•(（\[【]/)[0]; return head.length >= 2 ? head : [...n].slice(0, 8).join(''); };
+// 一万以上用「万」：152,288 → 15.2 万
+const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}<small>万</small>` : fmt(n);
+const CN_MONTH = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+const toast = (m, ms = 3200) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), ms); };
+
+const KEY_STORE = 'tlr:anthropic-key';
+const getKey = () => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch { return ''; } };
+const setKey = k => { try { k ? sessionStorage.setItem(KEY_STORE, k) : sessionStorage.removeItem(KEY_STORE); } catch {} };
+
+// ---------- 嘟文卡 ----------
+// 头像加载失败时露出下面的首字母
+const avatarHtml = (p, cls = 'av') => `<div class="${cls}">${esc([...p.name][0] || '?')}${p.avatar ? `<img src="${esc(p.avatar)}" alt="" onerror="this.remove()">` : ''}</div>`;
+
+function toot(p, t, style = '') {
+  return `<div class="toot" style="${style}">${t.boostBy ? `<div class="bst">↻ ${esc(t.boostBy)} 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 ${esc(t.replyTo)}</div>` : ''}`
+    + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${esc(p.name)}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
+    + (t.cw ? `<div class="cw"><span>${esc(t.cw)}</span><button>展开</button></div>` : `<div class="tx">${t.html ?? esc(t.text).replace(/\n+/g, '<br>')}</div>`)
+    + (t.alt ? '<div class="img"><b>ALT</b></div>' : '')
+    + (t.fav != null ? `<div class="ft"><span>回复 <b>${t.reply}</b></span><span>转嘟 <b>${t.boost}</b></span><span>收藏 <b>${t.fav}</b></span></div>` : '')
+    + '</div>';
+}
+
+// 把引用的那句话在整条嘟文里高亮出来；空白不一致找不到时就不高亮
+function highlight(text, quote) {
+  const i = quote ? text.indexOf(quote) : -1;
+  return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<mark>${esc(quote)}</mark>${esc(text.slice(i + quote.length))}`;
+}
+
+// ---------- 落地页 ----------
+(function landing() {
+  const me = { name: '你', acct: '@you' }, friend = { name: '豆腐脑', acct: '@tofu@alive.bar' };
+  $('#pile').innerHTML =
+    toot(friend, { boostBy: '你', text: '今年第一条嘟，还记得吗？', time: '1月1日' }, 'left:2cqw;top:0;transform:rotate(-2.5deg)')
+    + toot(me, { cw: 'NSFW', time: '周一 09:47' }, 'right:0;top:14cqh;transform:rotate(2deg)')
+    + toot(me, { text: '楼下的猫今天也来了。', alt: true, edited: true, time: '03:12' }, 'left:5cqw;top:25cqh;transform:rotate(-1deg)');
+  $('#deck').innerHTML = Array.from({ length: 90 }, (_, i) => `<i style="transform:rotate(${((i * 53) % 9 - 4) * .6}deg) translateY(${(i * 29) % 22}px)"></i>`).join('');
+})();
+
+const landErr = msg => { $('#landErr').textContent = msg; $('#landErr').classList.toggle('on', !!msg); };
+$('#instance').oninput = e => {
+  const inst = parseInstance(e.target.value);
+  $('#loginBtn').textContent = inst ? `去 ${inst} 登录 →` : '登录毛象 →';
+  landErr('');
+};
+$('#instance').onkeydown = e => { if (e.key === 'Enter') $('#loginBtn').click(); };
+$('#loginBtn').onclick = async () => {
+  const inst = parseInstance($('#instance').value);
+  if (!inst) return landErr('请输入你的毛象账号，比如 @you@m.cmx.im');
+  const existing = getSession();
+  if (existing?.instance === inst) return load(existing); // 刚登录过这个实例，不必再授权一次
+  $('#loginBtn').disabled = true; $('#loginBtn').textContent = `正在连接 ${inst}…`;
+  try { await startLogin(inst); }
+  catch (e) {
+    $('#loginBtn').disabled = false; $('#loginBtn').textContent = `去 ${inst} 登录 →`;
+    landErr(e instanceof MastodonError && e.kind === 'network'
+      ? `连不上 ${inst}。检查一下拼写，或者这个实例暂时无法访问。`
+      : `${inst} 拒绝了登录请求：${e.message}`);
+  }
+};
+
+// ---------- 倒带播放（加载页） ----------
+function reelPush(text, t) {
+  $('#rewDate').textContent = mmdd(t);
+  $('#reel').insertAdjacentHTML('afterbegin', `<div class="reel-card"><div class="tx">${esc(text)}</div><div class="tm">${t.getFullYear()}.${mmdd(t)} ${hm(t)}</div></div>`);
+  $('#reel').querySelectorAll('.reel-card:nth-child(n+6)').forEach(el => el.remove());
+}
+const showableText = s => !s.reblog && !s.spoiler_text && SHOWABLE.has(s.visibility) ? stripHtml(s.content).replace(/\s+/g, ' ') : '';
+
+// ---------- 拉取 ----------
+let data, stats;
+
+async function load(sess) {
+  show('loading');
+  const start = new Date(2026, 0, 1), now = new Date();
+  $('#loadLab').textContent = '正在倒带';
+  $('#rewDate').textContent = mmdd(now);
+  $('#rewMeta').textContent = `正在连接 ${sess.instance}`;
+  $('#reel').innerHTML = '';
+
+  // 拉到的公开嘟文排队，每 260ms 落下一条；跟不上拉取速度时跳过中间的
+  const queue = [];
+  const play = setInterval(() => {
+    if (queue.length > 24) queue.splice(0, queue.length - 24);
+    const s = queue.shift();
+    if (s) reelPush(s.text, new Date(s.created_at));
+  }, 260);
+
+  try {
+    data = await fetchYear(sess, {
+      onProgress({ count, oldest, page }) {
+        const p = Math.min(1, Math.max(0, (now - oldest) / (now - start)));
+        $('#rewMeta').textContent = `已倒带 ${fmt(count)} 条`;
+        $('#barFill').style.width = `${p * 100}%`;
+        for (const s of page) {
+          const text = new Date(s.created_at) >= start && showableText(s);
+          if (text) queue.push({ text, created_at: s.created_at });
+        }
+        if (!queue.length) $('#rewDate').textContent = mmdd(oldest < start ? start : oldest);
+      },
+    });
+  } catch (e) {
+    clearInterval(play);
+    if (e instanceof MastodonError && e.status === 401) logout();
+    show('landing');
+    return landErr(e instanceof MastodonError && e.status === 401 ? '登录已过期，请重新登录。' : `拉取嘟文失败：${e.message}`);
+  }
+  $('#barFill').style.width = '100%';
+  $('#rewDate').textContent = '01.01';
+  $('#rewMeta').textContent = `倒带完毕，共 ${fmt(data.statuses.length)} 条`;
+  stats = computeStats(data);
+  // 回复最多的几个人：查一下真实昵称和头像
+  if (stats.reply?.length) {
+    data.accounts = await fetchAccounts(sess, stats.reply.map(p => p.id)).catch(() => ({}));
+    stats = computeStats(data);
+  }
+  if (await persist()) $('#rewMeta').textContent = `倒带完毕，共 ${fmt(data.statuses.length)} 条 · 已保存到本机`;
+  setTimeout(() => {
+    clearInterval(play);
+    if (stats.quiet) startStory(); else showConsent();
+  }, 900);
+}
+
+// ---------- 本机存档 ----------
+let archive = null;
+async function persist() {
+  archive = { instance: data.instance, me: data.me, statuses: data.statuses, accounts: data.accounts || {}, fetchedAt: data.fetchedAt.toISOString(), ai: stats.ai || null };
+  return saveArchive(archive);
+}
+function showLanding() {
+  clearTimeout(timer);
+  const has = !!archive;
+  $('#panel').classList.toggle('has-archive', has);
+  $('#panel').classList.toggle('has-ai', !!archive?.ai);
+  if (has) {
+    $('#resWho').textContent = `${archive.me.display_name || archive.me.username} 的 2026`;
+    const t = new Date(archive.fetchedAt);
+    $('#resMeta').textContent = `@${archive.me.acct}@${archive.instance} · ${fmt(archive.statuses.length)} 条 · ${t.getMonth() + 1}月${t.getDate()}日 ${hm(t)} 拉取${archive.ai ? ' · 已有 AI 洞见' : ''}`;
+  }
+  show('landing');
+}
+$('#resumeBtn').onclick = () => {
+  data = { ...archive, fetchedAt: new Date(archive.fetchedAt) };
+  stats = computeStats(data);
+  stats.ai = archive.ai;
+  if (stats.ai || stats.quiet) startStory(); else showConsent();
+};
+$('#refetchBtn').onclick = () => {
+  const sess = getSession();
+  if (sess?.instance === archive.instance) return load(sess);
+  $('#panel').classList.remove('has-archive'); // 登录已失效：回到登录表单，实例已填好
+  $('#instance').value = archive.instance; $('#instance').dispatchEvent(new Event('input'));
+};
+// 重新生成 AI 洞见：沿用已保存的嘟文，回到「让 AI 读一读」页
+$('#redoAiBtn').onclick = () => {
+  data = { ...archive, fetchedAt: new Date(archive.fetchedAt) };
+  stats = computeStats(data);
+  showConsent();
+};
+$('#switchBtn').onclick = () => $('#panel').classList.remove('has-archive');
+$('#clearBtn').onclick = async () => {
+  await clearArchive();
+  logout(); setKey('');
+  archive = data = stats = null;
+  showLanding();
+  toast('已清空这台设备上保存的嘟文、AI 结果和登录状态');
+};
+$('#homeBtn').onclick = () => { setPaused(false); showLanding(); };
+
+// ---------- 交给 AI ----------
+let payload, prompt;
+
+function showConsent() {
+  payload = buildPayload(data, stats);
+  prompt = buildChatPrompt(payload);
+  const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : fmt(n);
+  $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条公开嘟文 + 统计信号，共约 ${wan(prompt.length)} 字`;
+  // 文字很长时，提示用上下文更长的 AI
+  $('#peekBox').textContent = prompt;
+  $('#peekBox').classList.remove('on');
+  $('#pasteBox').classList.remove('on');
+  $('#replyBox').value = ''; $('#replyErr').classList.remove('on');
+  $('#apiKey').value = getKey();
+  show('consent');
+}
+$('#peekBtn').onclick = () => $('#peekBox').classList.toggle('on');
+$('#skipAi').onclick = () => startStory();
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { // 剪贴板 API 不可用时，退回到选中文字 + execCommand
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  }
+}
+$('#copyBtn').onclick = async () => {
+  $('#pasteBox').classList.add('on'); // 先展开粘贴框，不必等剪贴板结果
+  const ok = await copyText(prompt);
+  toast(ok ? `已复制 ${fmt(prompt.length)} 字，去粘贴给 AI 吧` : '复制失败，请展开「看看内容」手动复制');
+};
+$('#useReply').onclick = () => {
+  try {
+    stats.ai = parseReply($('#replyBox').value, payload);
+    persist();
+    startStory();
+  } catch (e) {
+    $('#replyErr').textContent = e.message; $('#replyErr').classList.add('on');
+  }
+};
+
+$('#apiKey').oninput = e => setKey(e.target.value.trim());
+$('#keyGo').onclick = () => { if (getKey()) runAI(); else $('#apiKey').focus(); };
+
+async function runAI() {
+  show('loading');
+  $('#loadLab').textContent = 'Claude 正在读你的 2026';
+  $('#rewMeta').textContent = '通常需要一两分钟';
+  $('#barFill').style.width = '0%';
+  $('#reel').innerHTML = '';
+  // 等待时随机重放你的嘟文
+  const pool = data.statuses.map(s => ({ text: showableText(s), t: new Date(s.created_at) })).filter(x => x.text);
+  const replay = setInterval(() => { const x = pool[Math.floor(Math.random() * pool.length)]; if (x) reelPush(x.text, x.t); }, 1100);
+  const began = Date.now();
+  const tick = setInterval(() => { $('#barFill').style.width = `${Math.min(95, (Date.now() - began) / 1200)}%`; }, 300);
+  try {
+    stats.ai = await generateInsights(getKey(), payload);
+    persist();
+  } catch (e) {
+    console.error(e);
+    toast(`AI 点评没有生成：${e.message}。先看数据版。`, 5000);
+  } finally {
+    clearInterval(replay); clearInterval(tick);
+  }
+  startStory();
+}
+
+// ---------- 故事卡 ----------
+let idx = 0, timer = null, paused = false, cards = [];
+function startStory() { idx = 0; show('story'); renderStory(); }
+
+function monthBars(series, { highlight, height } = {}) {
+  const vals = series.map(v => v ?? 0), max = Math.max(...vals), min = Math.min(...vals.filter(Boolean), max);
+  // 数值都很大、差别很小时（如平均钟点），从最小值附近起画，才看得出变化
+  const floor = min > max * 0.6 ? min * 0.9 : 0;
+  const hi = highlight ?? vals.indexOf(max);
+  return `<div class="months" style="${height ? `height:${height}` : ''}">${vals.map((v, i) => `<div><b class="${i === hi ? 'hi' : ''} ${v === 0 ? 'zero' : ''}" style="height:${max ? Math.max(3, (v - floor) / (max - floor) * 100) : 3}%"></b></div>`).join('')}</div>`
+    + `<div class="mlab">${vals.map((_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
+}
+
+function buildCards(d) {
+  const asOf = `${d.asOf.getMonth() + 1}.${pad(d.asOf.getDate())}`;
+  const meP = { name: shortName(d.name), acct: d.acct, avatar: d.avatar };
+  if (d.quiet) return [
+    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="title" style="margin-top:4cqh;font-size:11cqw">嗨，${esc(shortName(d.name))}。</div><div class="body" style="margin-top:2cqh">今年的总结，有点短。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>数据截至 ${asOf}</div></div>` },
+    { cls: 'white', h: `<div class="lab">全年嘟文</div><div class="row-b" style="margin-top:3cqh"><span class="hero acc">${d.total}</span><span class="unit">条</span></div><div class="quip">今年你发了 ${d.total} 条嘟文。</div>` },
+    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="verdict" style="font-size:13cqw">2027 年<br>时间线见。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>#毛象年度总结</div></div>` },
+  ];
+
+  const ai = d.ai || {}, cap = (k, fallback) => ai.captions?.[k] ? esc(ai.captions[k]) : fallback;
+  const list = [];
+
+  // 总量 + 第一条嘟
+  list.push({ cls: 'white', h: `
+    <div class="lab">2026 年，你一共发了</div>
+    <div class="total-n"><span class="num">${fmt(d.total)}</span><span>条嘟文</span></div>
+    <div class="tri"><div style="flex:${d.original};background:var(--brand)"></div><div style="flex:${d.replies};background:#c9c8ff"></div><div style="flex:${d.boosts};background:var(--ink)"></div></div>
+    <div class="cols sm">
+      <div><span class="lab"><i class="key" style="background:var(--brand)"></i>原创</span><span class="num">${fmt(d.original)}</span></div>
+      <div><span class="lab"><i class="key" style="background:#c9c8ff"></i>回复</span><span class="num">${fmt(d.replies)}</span></div>
+      <div><span class="lab"><i class="key" style="background:var(--ink)"></i>转嘟</span><span class="num">${fmt(d.boosts)}</span></div>
+    </div>
+    ${d.first ? `<div class="lab" style="margin-top:4.5cqh">今年第一条</div><div class="first-toot">${toot(meP, { text: d.first.text, time: `${md(d.first.time)} ${hm(d.first.time)}` })}</div>` : ''}
+    <div class="quip">${cap('total', `平均每天 ${d.perDay.toFixed(1)} 条，一共写下 ${fmt(d.chars)} 个字。`)}</div>` });
+
+  // 时间：作息 + 每月曲线
+  const heatMax = Math.max(...d.heat);
+  list.push({ cls: 'night', h: `
+    <div class="lab">你的作息人格</div>
+    <div class="persona" style="font-size:12cqw">${d.persona}</div>
+    <div class="heat" style="margin:2.5cqh 0 1cqh">${d.heat.map(v => `<i style="opacity:${(0.08 + (v / heatMax) * .92).toFixed(2)}"></i>`).join('')}</div>
+    <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23 时</span></div>
+    <div class="lab" style="margin-top:3.5cqh">每月嘟文</div>
+    ${monthBars(d.months, { highlight: d.peakMonth - 1, height: '13cqh' })}
+    <div class="pair sm">
+      <div><span class="lab">最常出没</span><span class="num">${d.peakHour}<small>点</small></span></div>
+      <div><span class="lab">最活跃</span><span class="num acc">${d.peakMonth}<small>月</small></span></div>
+      ${d.gap ? `<div><span class="lab">最长沉默</span><span class="num">${d.gap.days}<small>天</small></span></div>` : ''}
+    </div>
+    <div class="quip">${cap('clock', `你最常在${hourName(d.peakHour)}发嘟；${d.peakMonth} 月发了 ${fmt(d.months[d.peakMonth - 1])} 条，是全年最多的一个月。${d.gap ? `${md(d.gap.from)}起，你有 ${d.gap.days} 天没有发嘟。` : ''}`)}</div>` });
+
+  // AI 洞见
+  // 结论 → 解释 → 证据（按月小图、原嘟文）。没有证据时整块垂直居中，不留大片空白
+  (ai.insights || []).forEach((ins, i, all) => {
+    const evidence = [
+      // 有原嘟文作证据时不再画图，避免一屏放不下
+      !ins.source && ins.chart && `<div class="lab">${esc(ins.chart.series_label || '')}</div>${monthBars(ins.chart.series, { height: '12cqh' })}`,
+      ins.source ? `<div class="ins-toot">${toot(meP, { html: highlight(ins.source.text, ins.quote), time: ins.source.at.replace(/^(\d+)-(\d+)/, (_, m, d) => `${+m}月${+d}日`) })}</div>`
+        : ins.quote && `<div class="ins-q">「${esc(ins.quote)}」</div>`,
+    ].filter(Boolean).join('');
+    list.push({ cls: i % 2 ? 'soft' : 'white', h: `
+      <div class="lab">洞见 ${pad(i + 1)} / ${pad(all.length)}</div>
+      <div class="title ins-h">${esc(ins.headline)}</div><div class="ins-body">${esc(ins.body)}</div>
+      ${evidence ? `<div class="ins-ev">${evidence}</div>` : ''}` });
+  });
+
+  if (d.reply.length) {
+    const [top, ...rest] = d.reply;
+    const peak = top.months ? top.months.indexOf(Math.max(...top.months)) : -1;
+    list.push({ h: `
+    <div class="lab">今年回复最多的人</div>
+    <div class="top-friend">${avatarHtml(top, 'fav')}<div><b>${esc(top.name)}</b><small>${esc(top.acct)}</small></div>
+      <div class="top-count"><span class="num">${top.count}</span><span>次回复</span></div></div>
+    ${top.months ? `<div class="friend-bars">${monthBars(top.months, { highlight: peak, height: '8cqh' })}</div>` : ''}
+    ${top.quote ? `<div class="first-toot friend-toot">${toot(meP, { replyTo: top.name, text: top.quote.text, time: `${md(top.quote.time)} ${hm(top.quote.time)}` })}</div>` : ''}
+    ${rest.length ? `<div class="friends">${rest.map((p, i) => `<div class="fr"><span class="rk">${pad(i + 2)}</span>${avatarHtml(p, 'fav')}<div><b>${esc(p.name)}</b><small>${esc(p.acct)}</small></div><span class="num">${p.count}<small>次</small></span></div>`).join('')}</div>` : ''}
+    <div class="quip">${cap('people', peak >= 0 ? `你们 ${peak + 1} 月聊得最多，那个月你回复了 TA ${top.months[peak]} 次。` : `这一年，你接${esc(top.name)}的话最多。`)}</div>` });
+  }
+
+
+  if (d.best) list.push({ cls: 'soft', h: `
+    <div class="lab">年度高光</div>
+    <div class="title" style="margin-top:1.5cqh">你今年最出圈的<br>一条嘟</div>
+    <div style="margin:4cqh 0 0;transform:rotate(1.5deg)">${toot(meP, { text: d.best.text, time: md(d.best.time), fav: d.best.fav, boost: d.best.boost, reply: d.best.reply })}</div>
+    <div class="quip">${cap('best', d.best.times >= 2 ? `你平时一条嘟平均收到 ${d.best.usual} 次收藏和转嘟，这一条是它的 ${d.best.times} 倍。` : '这一条，是你今年被最多人看见的一次。')}</div>` });
+
+  // 关键词：有 AI 时用它从候选词里挑的（数字 = 提到它的嘟文条数），否则用词频
+  const picked = ai.keywords?.length > 0;
+  // 大字用最有代表性的词，其余按次数从多到少排
+  const words = picked ? [ai.keywords[0], ...ai.keywords.slice(1).sort((a, b) => b[1] - a[1])] : d.words;
+  const wordText = w => /^[a-z]{1,3}$/.test(w) ? w.toUpperCase() : w; // ai → AI
+  const theme = ai.theme, from = new Set(theme?.from || []);
+  const chip = w => `<span class="${from.has(w[0]) ? 'hit' : ''}">${esc(wordText(w[0]))}<span class="num">${w[1]}</span></span>`;
+  if (theme) list.push({ cls: 'white', h: `
+    <div class="theme">
+      <div class="lab">年度关键词</div>
+      <div class="theme-word" style="font-size:${Math.min(24, 80 / [...theme.word].length).toFixed(1)}cqw">${esc(theme.word)}</div>
+      <div class="theme-line">${esc(theme.line)}</div>
+    </div>
+    <div class="kw-bridge"><span class="lab">它藏在你今年最常说的词里</span></div>
+    <div class="chips center">${words.map(chip).join('')}</div>
+    <div class="note" style="text-align:center;margin-top:1.4cqh">数字为提到该词的嘟文条数${from.size ? ' · 紫色是撑起年度关键词的词' : ''}</div>` });
+  else if (words.length) list.push({ cls: 'white', h: `
+    <div class="lab">你今年最常说的词</div>
+    <div class="big-word"><b>${esc(wordText(words[0][0]))}</b><span class="note">${picked ? '' : '出现 '}<span class="num" style="font-size:7cqw;color:var(--fg)">${words[0][1]}</span> ${picked ? '条嘟文提到' : '次'}</span></div>
+    <div class="chips">${words.slice(1).map(chip).join('')}</div>
+    <div class="tags">${[...d.tags, ...d.emoji].map(esc).join('　')}</div>
+    <div class="quip">${cap('words', `「${esc(wordText(words[0][0]))}」是你今年说得最多的词。`)}</div>` });
+
+  if (ai.persona) list.push({ cls: 'brand', h: `
+    <div class="lab">AI 读完你的 2026，觉得你是</div>
+    <div class="verdict" style="font-size:${Math.min(15, 84 / [...ai.persona.title].length).toFixed(1)}cqw">${esc(ai.persona.title)}</div>
+    ${ai.persona.line ? `<div class="persona-line">${esc(ai.persona.line)}</div>` : ''}
+    ${ai.persona.reasons?.length ? `<div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
+
+  // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
+  const field = (k, v, ok) => `<div class="pf-field${ok ? ' ok' : ''}"><span>${k}</span><b>${v}</b></div>`;
+  list.push({ h: `
+    <div class="profile">
+      <div class="pf-banner"><span>2026</span></div>
+      <div class="pf-body">
+        ${avatarHtml(meP, 'fav pf-av')}
+        <div class="pf-name">${esc(shortName(d.name))}</div>
+        <div class="pf-acct">${esc(d.acct)}</div>
+        <div class="pf-bio">${ai.persona ? `今年的我是「${esc(ai.persona.title)}」` : `今年的我是一只${esc(d.persona)}`}${theme ? `，关键词：${esc(theme.word)}` : ''}。</div>
+        <div class="pf-counts">
+          <span><b class="num">${fmt(d.total)}</b>嘟文</span>
+          <span><b class="num">${wan(d.chars)}</b>字</span>
+          <span><b class="num">${wan(d.likes)}</b>喜欢</span>
+        </div>
+        <div class="pf-fields">
+          ${field('最活跃时间', hourName(d.peakHour))}
+          ${field('最活跃月份', `${d.peakMonth} 月`)}
+          ${field('最长连续', `${d.streak} 天每天都在`, true)}
+        </div>
+      </div>
+    </div>
+    <div class="note sum-foot">${ai.closing ? `${esc(ai.closing)} · ` : ''}#毛象年度总结</div>` });
+
+  list.unshift({ cls: 'brand', h: `
+    <div class="lab">MASTODON · 2026 年度总结</div>
+    <div class="hero acc" style="font-size:36cqw;margin-top:4cqh">2026</div>
+    <div class="title" style="margin-top:4cqh">${esc(shortName(d.name))}，<br>你的 2026，<br>倒带完毕。</div>
+    <div class="cover-stack"><i></i><i></i><div class="toot"><div class="hd">${avatarHtml(meP)}<div class="nm"><span class="n">${esc(meP.name)}</span><small>${esc(d.acct)}</small></div><span class="tm">${fmt(d.total)} 条</span></div><b></b><b></b><b></b></div></div>
+    <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页</div></div>` });
+  return list;
+}
+
+function renderStory() {
+  cards = buildCards(stats);
+  const c = cards[idx];
+  $('#tbName').textContent = shortName(stats.name);
+  $('#cards').innerHTML = cards.map((c, i) => `<div class="card ${c.cls || ''} ${i === idx ? 'on' : ''}">${c.h}</div>`).join('');
+  $('#prog').innerHTML = cards.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'cur' : ''}"></i>`).join('');
+  $('#story').className = 'screen on ' + (c.cls || '') + (paused ? ' paused' : ''); // 控件跟随当前卡片配色
+  clearTimeout(timer); if (!paused) timer = setTimeout(() => go(1), 7000);
+}
+function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) { clearTimeout(timer); return; } idx = ni; renderStory(); }
+function setPaused(p) { paused = p; $('#story').classList.toggle('paused', p); $('#pauseBtn').textContent = p ? '继续' : '暂停'; clearTimeout(timer); }
+
+$('#next').onclick = () => go(1); $('#prev').onclick = () => go(-1);
+document.onkeydown = e => { if (!$('#story').classList.contains('on')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+$('#pauseBtn').onclick = () => { setPaused(!paused); if (!paused) renderStory(); };
+
+// ---------- 启动：只有从授权页回来时才自动拉取；刷新则停在落地页 ----------
+const prev = getSession();
+if (prev) { $('#instance').value = prev.instance; $('#instance').dispatchEvent(new Event('input')); }
+loadArchive().then(a => { archive = a; return finishLogin(); })
+  .then(sess => { if (sess) load(sess); else showLanding(); })
+  .catch(e => { showLanding(); landErr(e.message); });
