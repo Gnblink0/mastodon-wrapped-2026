@@ -60,9 +60,23 @@ $('#instance').oninput = e => {
   landErr('');
 };
 $('#instance').onkeydown = e => { if (e.key === 'Enter') $('#loginBtn').click(); };
+// 隐私须知：勾选同意后才能登录；同意过的版本记在本机，下次不必重勾
+const PRIVACY_KEY = 'tr-privacy-v1';
+try { $('#agree').checked = localStorage.getItem(PRIVACY_KEY) === '1'; } catch {}
+const setAgree = on => {
+  $('#agree').checked = on;
+  try { on ? localStorage.setItem(PRIVACY_KEY, '1') : localStorage.removeItem(PRIVACY_KEY); } catch {}
+  if (on) landErr('');
+};
+$('#agree').onchange = e => setAgree(e.target.checked);
+document.querySelectorAll('.privacy-link').forEach(b => b.onclick = e => { e.preventDefault(); $('#privacy').scrollTop = 0; show('privacy'); });
+$('#privacyOk').onclick = () => { setAgree(true); show('landing'); };
+$('#privacyBack').onclick = () => show('landing');
+
 $('#loginBtn').onclick = async () => {
   const inst = parseInstance($('#instance').value);
   if (!inst) return landErr('请输入你的毛象账号，比如 @you@m.cmx.im');
+  if (!$('#agree').checked) return landErr('请先阅读并勾选同意《隐私与数据须知》');
   const existing = getSession();
   if (existing?.instance === inst) return load(existing); // 刚登录过这个实例，不必再授权一次
   $('#loginBtn').disabled = true; $('#loginBtn').textContent = `正在连接 ${inst}…`;
