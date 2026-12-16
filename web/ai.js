@@ -47,11 +47,22 @@ export function buildChatPrompt(payload) {
 
 // 解析用户贴回来的回答：容忍代码块、前后说明文字
 export function parseReply(text, payload) {
-  const start = text.indexOf('{'), end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new AIError('没找到 AI 的回答内容，请确认复制了完整的回答');
+  text = text.replace(/[​-‍⁠﻿]/g, ''); // 网页复制常夹带零宽字符
+  const start = text.indexOf('{');
+  if (start < 0) throw new AIError('没找到 AI 的回答内容，请确认复制了完整的回答');
+  // 从第一个 { 开始按括号配对找到 JSON 的结尾，后面 AI 附带的说明（哪怕含有 }）都忽略
+  let depth = 0, inStr = false, esc = false, end = -1;
+  for (let i = start; i < text.length && end < 0; i++) {
+    const c = text[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; }
+    else if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) end = i;
+  }
+  if (end < 0) throw new AIError('回答在中途断了：可能 AI 没写完，或者没复制到结尾。等它写完再复制一次');
   let out;
   try { out = JSON.parse(text.slice(start, end + 1)); }
-  catch { throw new AIError('回答好像不完整，请确认复制了 AI 的全部回答'); }
+  catch (e) { throw new AIError(`回答格式有误，没法读取（${e.message}）。可以让 AI 重新输出一次`); }
   const result = validate(out, payload);
   if (!result.insights.length && !result.persona) throw new AIError('回答里没有可用的内容，换个 AI 试试？');
   return result;
