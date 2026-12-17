@@ -14,7 +14,7 @@
 **非目标（v1 不做）**
 - 不支持查看别人的总结（只能登录后生成自己的）
 - 不做后端、数据库、账号体系
-- 不保证兼容 Misskey 系（GoToSocial / Akkoma 尽力而为）
+- Misskey 系（Sharkey 等）走它们自带的 Mastodon 兼容接口，尽力支持：兼容接口转换失败的嘟文（如原文已删的转嘟）会让整页报错，拉取时自动缩小分页，再用原生 /api/users/notes 查出那条的 id 跳过；GoToSocial / Akkoma 尽力而为
 - 不分析图片内容
 
 ## 2. 用户流程

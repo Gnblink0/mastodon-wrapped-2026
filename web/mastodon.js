@@ -158,13 +158,38 @@ export async function fetchAccounts({ instance, token }, ids) {
   return Object.fromEntries(list.filter(Boolean).map(a => [a.id, slimAccount(a)]));
 }
 
+// Misskey / Sharkey 原生接口：取 untilId 之前的下一条嘟文 id（兼容接口卡在某条上时用来跳过它）。不是 Misskey 系就返回 null
+async function nativeNextId(instance, token, userId, untilId, signal) {
+  try {
+    const res = await fetch(`https://${instance}/api/users/notes`, {
+      method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, limit: 1, ...(untilId && { untilId }), ...(token && { i: token }) }),
+    });
+    const list = res.ok ? await res.json() : null;
+    return Array.isArray(list) && list[0]?.id || null;
+  } catch (e) { if (e.name === 'AbortError') throw e; return null; }
+}
+
 // 拉取本人 2026 年的全部嘟文（含回复、转嘟）。私信默认在这里就丢弃，后续任何环节都看不到；用户在首页勾了「私信」才保留
 export async function fetchYear({ instance, token }, { onProgress, onWait, signal, keepDirect = false } = {}) {
   const me = await request(instance, '/api/v1/accounts/verify_credentials', { token, signal });
   const statuses = [];
-  let maxId = '';
+  let maxId = '', skipped = 0, size = 40; // size：缩小后保持小页，跳过坏嘟文后再恢复 40，免得反复失败浪费限速额度
+  const pageAt = limit => request(instance, `/api/v1/accounts/${me.id}/statuses?limit=${limit}${maxId && `&max_id=${maxId}`}`, { token, signal, onWait });
   for (;;) {
-    const page = await request(instance, `/api/v1/accounts/${me.id}/statuses?limit=40${maxId && `&max_id=${maxId}`}`, { token, signal, onWait });
+    let page = null;
+    // Misskey / Sharkey 等兼容 Mastodon 接口的实例：某条嘟文（比如转嘟的原文已删除）转换失败时，整页都会报 404/500。
+    // 先把一页逐步缩小；缩到 1 条还失败，就用它自己的接口查出那条的 id，跳过它继续
+    for (const limit of [40, 20, 10, 5, 2, 1].filter(n => n <= size)) {
+      try { page = await pageAt(limit); size = limit; break; }
+      catch (e) { if (!(e instanceof MastodonError && (e.status === 404 || e.status >= 500))) throw e; }
+    }
+    if (!page) {
+      const broken = await nativeNextId(instance, token, me.id, maxId, signal);
+      if (!broken) throw new MastodonError(`${instance} 有一条嘟文读取失败，暂时没法跳过`, { kind: 'http' });
+      maxId = broken; skipped++; size = 40;
+      continue;
+    }
     if (!page.length) break;
     let reachedStart = false;
     for (const st of page) {
@@ -178,5 +203,5 @@ export async function fetchYear({ instance, token }, { onProgress, onWait, signa
     onProgress?.({ count: statuses.length, oldest: new Date(page.at(-1).created_at), page });
     if (reachedStart) break;
   }
-  return { instance, me: slimAccount(me), statuses, fetchedAt: new Date(), includesDm: keepDirect };
+  return { instance, me: slimAccount(me), statuses, fetchedAt: new Date(), includesDm: keepDirect, skipped };
 }
