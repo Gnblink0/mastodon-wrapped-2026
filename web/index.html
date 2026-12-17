@@ -229,8 +229,9 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .friend-bars .months{margin-top:0}
 .friend-toot{margin-top:2.6cqh}
 .friend-toot .tx{-webkit-line-clamp:3}
-.friends{margin-top:3cqh;border-top:1px solid var(--rule)}
-.fr{display:grid;grid-template-columns:7cqw 9cqw 1fr auto;gap:3cqw;align-items:center;padding:1.8cqh 0;border-bottom:1px solid var(--rule)}
+/* 第 2–10 名：卡片里单独滚动；盖在左右翻页热区上面，滑列表不会翻页；空间不够时列表自己变矮 */
+.friends{margin-top:2.4cqh;border-top:1px solid var(--rule);flex:0 1 auto;min-height:14cqh;max-height:32cqh;overflow-y:auto;overscroll-behavior:contain;position:relative;z-index:4;pointer-events:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent);padding-bottom:3cqh}
+.fr{display:grid;grid-template-columns:7cqw 9cqw 1fr auto;gap:3cqw;align-items:center;padding:1.3cqh 0;border-bottom:1px solid var(--rule)}
 .fr:last-child{border-bottom:0}
 .fr .rk{font-family:var(--num);font-weight:700;font-size:4cqw;color:var(--sub)}
 .fr .fav{width:9cqw;height:9cqw;font-size:3.6cqw;background:var(--ink)}
@@ -274,7 +275,8 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 /* 分享链接打开后的只读页 */
 #shared{justify-content:safe center;overflow-y:auto}
 #shared>*{flex-shrink:0}
-.shared-card{margin:2cqh 0 3cqh}
+.shared-card{margin:0 0 2.6cqh}
+#shared .sum-foot{display:none}
 #privacy>*,#consent>*{flex-shrink:0} /* 内容超高时滚动，别把按钮压扁 */
 #privacy .flab{margin-top:3cqh}
 .pv{margin:1cqh 0 0;padding-left:4.5cqw;font-size:3.5cqw;line-height:1.75;color:var(--sub)}
@@ -340,6 +342,11 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .pf-body{padding:0 5cqw 2.4cqh}
 .pf-av{width:16cqw;height:16cqw;font-size:6cqw;margin-top:-8cqw;border:1cqw solid #fff;border-radius:22%;box-sizing:content-box}
 .pf-name{font-size:6cqw;font-weight:900;margin-top:.8cqh}
+/* 昵称里的颜表情和自定义表情：细一号跟在名字后面，不和粗标题字抢 */
+.nowrap{white-space:nowrap}
+.deco{font-weight:400;font-size:.66em;opacity:.72;margin-left:.3em;letter-spacing:0}
+img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
+.deco img.emo{height:1.4em;vertical-align:-.3em}
 .pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
 .pf-counts{display:flex;gap:5cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
@@ -497,10 +504,9 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 
   <!-- 5. 别人打开分享链接时看到的只读汇总卡 -->
   <section class="screen" id="shared">
-    <div class="lab">MASTODON · 2026 年度总结</div>
     <div class="shared-card" id="sharedCard"></div>
     <button class="btn" id="sharedGo">倒带我的 2026 →</button>
-    <p class="note" style="text-align:center;margin-top:1.4cqh">只在你的浏览器里运行 · 不经过我们的服务器 · 不读私信<br>不调用任何 AI 接口：AI 点评用你自己的 AI 对话生成</p>
+    <p class="note" style="text-align:center;margin-top:1.2cqh">只读你的公开数据 · 不经过我们的服务器 · 不调用 AI 接口</p>
   </section>
 
   <div class="toast" id="toast"></div>

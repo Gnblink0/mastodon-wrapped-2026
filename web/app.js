@@ -24,13 +24,26 @@ const toast = (m, ms = 3200) => { const t = $('#toast'); t.textContent = m; t.cl
 
 // ---------- 嘟文卡 ----------
 // 头像加载失败时露出下面的首字母
+// 昵称：主体照常显示；颜表情、符号这些装饰不删，用细一号的字跟在后面；:shortcode: 自定义表情换成图片（查不到图片的才去掉）
+const NAME_SEP = /[\s~～|｜·•(（\[【:]/;
+// suffix（比如标题里的「，」）跟最后一段粘在一起，换行时不会单独掉到下一行
+function nameHtml(raw = '', emojis = [], suffix = '') {
+  const emo = new Map((emojis || []).map(e => [e.shortcode, e.url || e.static_url]).filter(([, u]) => /^https:\/\//.test(u || '')));
+  const render = t => esc(t).replace(/:([\w-]+):/g, (m, c) => emo.has(c) ? `<img class="emo" src="${esc(emo.get(c))}" alt="${m}" onerror="this.remove()">` : '');
+  const s = raw.replace(/\s+/g, ' ').trim();
+  const i = s.search(NAME_SEP), head = i > 0 ? s.slice(0, i) : '';
+  const glue = t => suffix ? `<span class="nowrap">${t}${suffix}</span>` : t;
+  if ([...head].length < 2) return render(s) + suffix;
+  const deco = render(s.slice(i)).trim();
+  return deco ? render(head) + glue(`<span class="deco">${deco}</span>`) : glue(render(head));
+}
 const avatarHtml = (p, cls = 'av') => `<div class="${cls}">${esc([...p.name][0] || '?')}${p.avatar ? `<img src="${esc(p.avatar)}" alt="" onerror="this.remove()">` : ''}</div>`;
 
 // 图钉图标（Material Symbols「push_pin」，Apache 2.0）
 const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 function toot(p, t, style = '') {
   return `<div class="toot" style="${style}">${t.pinned ? `<div class="bst pin">${PIN_ICON}置顶嘟文</div>` : ''}${t.boostBy ? `<div class="bst">↻ ${esc(t.boostBy)} 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 ${esc(t.replyTo)}</div>` : ''}`
-    + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${esc(p.name)}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
+    + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${p.html ?? esc(p.name)}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
     + (t.cw ? `<div class="cw"><span>${esc(t.cw)}</span><button>展开</button></div>` : `<div class="tx">${t.html ?? esc(t.text).replace(/\n+/g, '<br>')}</div>`)
     + (t.alt ? '<div class="img"><b>ALT</b></div>' : '')
     + (t.fav != null ? `<div class="ft"><span>回复 <b>${t.reply}</b></span><span>转嘟 <b>${t.boost}</b></span><span>收藏 <b>${t.fav}</b></span></div>` : '')
@@ -162,7 +175,7 @@ function showLanding() {
   $('#panel').classList.toggle('has-archive', has);
   $('#panel').classList.toggle('has-ai', !!archive?.ai);
   if (has) {
-    $('#resWho').textContent = `${archive.me.display_name || archive.me.username} 的 2026`;
+    $('#resWho').innerHTML = `${nameHtml(archive.me.display_name || archive.me.username, archive.me.emojis)} 的 2026`;
     const t = new Date(archive.fetchedAt);
     $('#resMeta').textContent = `@${archive.me.acct}@${archive.instance} · ${fmt(archive.statuses.length)} 条 · ${t.getMonth() + 1}月${t.getDate()}日 ${hm(t)} 拉取${archive.ai ? ' · 已有 AI 洞见' : ''}`;
   }
@@ -262,7 +275,9 @@ function monthBars(series, { highlight, height } = {}) {
 // 汇总卡用到的数据：故事最后一页和分享链接共用。分享链接只带这些聚合数据，不含任何嘟文正文
 function summaryOf(d) {
   const ai = d.ai || {};
-  return { n: shortName(d.name), a: d.acct, av: d.avatar || '', p: ai.persona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
+  // 昵称里用到的自定义表情最多带 4 个，免得链接太长
+  const raw = d.rawName || d.name, e = (d.emojis || []).filter(x => raw.includes(`:${x.shortcode}:`)).slice(0, 4).map(x => [x.shortcode, x.url || x.static_url]);
+  return { n: shortName(d.name), nr: raw, e, a: d.acct, av: d.avatar || '', p: ai.persona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
     t: d.total, c: d.chars, l: d.likes, h: d.peakHour, m: d.peakMonth, s: d.streak, cl: ai.closing || '' };
 }
 function profileCard(v) {
@@ -272,7 +287,7 @@ function profileCard(v) {
       <div class="pf-banner"><span>2026</span></div>
       <div class="pf-body">
         ${avatarHtml({ name: v.n, avatar: v.av }, 'fav pf-av')}
-        <div class="pf-name">${esc(v.n)}</div>
+        <div class="pf-name">${nameHtml(v.nr || v.n, (v.e || []).map(([shortcode, url]) => ({ shortcode, url })))}</div>
         <div class="pf-acct">${esc(v.a)}</div>
         <div class="pf-bio">${v.p ? `今年的我是「${esc(v.p)}」` : `今年的我是一只${esc(v.pf)}`}${v.w ? `，关键词：${esc(v.w)}` : ''}。</div>
         <div class="pf-counts">
@@ -293,9 +308,10 @@ function profileCard(v) {
 
 function buildCards(d) {
   const asOf = `${d.asOf.getMonth() + 1}.${pad(d.asOf.getDate())}`;
-  const meP = { name: shortName(d.name), acct: d.acct, avatar: d.avatar };
+  const myName = nameHtml(d.rawName || d.name, d.emojis);
+  const meP = { name: shortName(d.name), html: myName, acct: d.acct, avatar: d.avatar };
   if (d.quiet) return [
-    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="title" style="margin-top:4cqh;font-size:11cqw">嗨，${esc(shortName(d.name))}。</div><div class="body" style="margin-top:2cqh">今年的总结，有点短。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>数据截至 ${asOf}</div></div>` },
+    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="title" style="margin-top:4cqh;font-size:11cqw">嗨，${nameHtml(d.rawName || d.name, d.emojis, '。')}</div><div class="body" style="margin-top:2cqh">今年的总结，有点短。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>数据截至 ${asOf}</div></div>` },
     { cls: 'white', h: `<div class="lab">全年嘟文</div><div class="row-b" style="margin-top:3cqh"><span class="hero acc">${d.total}</span><span class="unit">条</span></div><div class="quip">今年你发了 ${d.total} 条嘟文。</div>` },
     { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="verdict" style="font-size:13cqw">2027 年<br>时间线见。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>#毛象年度总结</div></div>` },
   ];
@@ -352,11 +368,11 @@ function buildCards(d) {
     const peak = top.months ? top.months.indexOf(Math.max(...top.months)) : -1;
     list.push({ h: `
     <div class="lab">今年回复最多的人</div>
-    <div class="top-friend">${avatarHtml(top, 'fav')}<div><b>${esc(top.name)}</b><small>${esc(top.acct)}</small></div>
+    <div class="top-friend">${avatarHtml(top, 'fav')}<div><b>${nameHtml(top.rawName || top.name, top.emojis)}</b><small>${esc(top.acct)}</small></div>
       <div class="top-count"><span class="num">${top.count}</span><span>次回复</span></div></div>
     ${top.months ? `<div class="friend-bars">${monthBars(top.months, { highlight: peak, height: '8cqh' })}</div>` : ''}
     ${top.quote ? `<div class="first-toot friend-toot">${toot(meP, { replyTo: top.name, text: top.quote.text, time: `${md(top.quote.time)} ${hm(top.quote.time)}` })}</div>` : ''}
-    ${rest.length ? `<div class="friends">${rest.map((p, i) => `<div class="fr"><span class="rk">${pad(i + 2)}</span>${avatarHtml(p, 'fav')}<div><b>${esc(p.name)}</b><small>${esc(p.acct)}</small></div><span class="num">${p.count}<small>次</small></span></div>`).join('')}</div>` : ''}
+    ${rest.length ? `<div class="friends">${rest.map((p, i) => `<div class="fr"><span class="rk">${pad(i + 2)}</span>${avatarHtml(p, 'fav')}<div><b>${nameHtml(p.rawName || p.name, p.emojis)}</b><small>${esc(p.acct)}</small></div><span class="num">${p.count}<small>次</small></span></div>`).join('')}</div>` : ''}
     <div class="quip">${cap('people', peak >= 0 ? `你们 ${peak + 1} 月聊得最多，那个月你回复了 TA ${top.months[peak]} 次。` : `这一年，你接${esc(top.name)}的话最多。`)}</div>` });
   }
 
@@ -402,8 +418,8 @@ function buildCards(d) {
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
     <div class="hero acc" style="font-size:36cqw;margin-top:4cqh">2026</div>
-    <div class="title" style="margin-top:4cqh">${esc(shortName(d.name))}，<br>你的 2026，<br>倒带完毕。</div>
-    <div class="cover-stack"><i></i><i></i><div class="toot"><div class="hd">${avatarHtml(meP)}<div class="nm"><span class="n">${esc(meP.name)}</span><small>${esc(d.acct)}</small></div><span class="tm">${fmt(d.total)} 条</span></div><b></b><b></b><b></b></div></div>
+    <div class="title" style="margin-top:4cqh">${nameHtml(d.rawName || d.name, d.emojis, '，')}<br>你的 2026，<br>倒带完毕。</div>
+    <div class="cover-stack"><i></i><i></i><div class="toot"><div class="hd">${avatarHtml(meP)}<div class="nm"><span class="n">${myName}</span><small>${esc(d.acct)}</small></div><span class="tm">${fmt(d.total)} 条</span></div><b></b><b></b><b></b></div></div>
     <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页 · 点右侧或左滑翻页</div></div>` });
   return list;
 }
@@ -411,7 +427,7 @@ function buildCards(d) {
 function renderStory() {
   cards = buildCards(stats);
   const c = cards[idx];
-  $('#tbName').textContent = shortName(stats.name);
+  $('#tbName').innerHTML = nameHtml(stats.rawName || stats.name, stats.emojis);
   $('#cards').innerHTML = cards.map((c, i) => `<div class="card ${c.cls || ''} ${i === idx ? 'on' : ''}">${c.h}</div>`).join('');
   $('#prog').innerHTML = cards.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'cur' : ''}"></i>`).join('');
   $('#story').className = 'screen on ' + (c.cls || ''); // 控件跟随当前卡片配色
@@ -438,7 +454,7 @@ let shareLink = '';
 const shareLinkFor = async withCard => withCard ? siteUrl() + SHARE_PREFIX + await encodeSummary(summaryOf(stats)) : siteUrl();
 function defaultShareText(v, link) {
   const who = v.p ? `「${v.p}」` : `一只${v.pf}`;
-  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字。\n\n来倒带你的 2026 → ${link}\n#毛象年度总结`;
+  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n#毛象年度总结`;
 }
 const closeShare = () => $('#shareSheet').classList.remove('on');
 $('#shareBtn').onclick = async () => {
@@ -486,9 +502,19 @@ $('#shareNative').onclick = async () => {
 
 // 别人打开分享链接：只读展示汇总卡
 async function showShared(code) {
-  try { $('#sharedCard').innerHTML = profileCard(await decodeSummary(code)); show('shared'); return true; }
+  try { $('#sharedCard').innerHTML = profileCard(await decodeSummary(code)); show('shared'); fitShared(); return true; }
   catch (e) { console.error(e); return false; }
 }
+// 一屏放下：内容超出时把整张卡等比缩小（称号、结束语长短不一，屏幕也有矮有高）
+function fitShared() {
+  const scr = $('#shared'), box = $('#sharedCard');
+  if (!scr.classList.contains('on')) return;
+  box.style.zoom = 1;
+  const over = scr.scrollHeight - scr.clientHeight;
+  if (over > 0) box.style.zoom = Math.max(0.6, 1 - over / box.offsetHeight).toFixed(3);
+}
+addEventListener('resize', fitShared);
+document.fonts?.ready.then(fitShared);
 
 // ---------- 启动：只有从授权页回来时才自动拉取；刷新则停在落地页 ----------
 const prev = getSession();

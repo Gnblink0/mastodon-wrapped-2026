@@ -82,7 +82,7 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
   const fullAcct = acct => `@${acct.includes('@') ? acct : `${acct}@${instance}`}`;
   const total = statuses.length;
   const base = {
-    name: cleanName(me.display_name, me.username), acct: fullAcct(me.acct), avatar: me.avatar || me.avatar_static, // 动图头像用原版，才会动
+    name: cleanName(me.display_name, me.username), rawName: me.display_name || me.username, emojis: me.emojis || [], acct: fullAcct(me.acct), avatar: me.avatar || me.avatar_static, // 动图头像用原版，才会动
     total, asOf: fetchedAt,
   };
   if (total < 10) return { ...base, quiet: true };
@@ -148,13 +148,13 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
   for (const s of statuses) {
     if (!s.reblog || s.reblog.account.id === me.id) continue;
     const a = s.reblog.account;
-    people.set(a.id, { name: cleanName(a.display_name, a.username), acct: fullAcct(a.acct), url: a.url, avatar: a.avatar_static });
+    people.set(a.id, { name: cleanName(a.display_name, a.username), rawName: a.display_name || a.username, emojis: a.emojis || [], acct: fullAcct(a.acct), url: a.url, avatar: a.avatar_static });
     inc(boosted, a.id);
   }
   // 有查到的账号资料时，用真实昵称和头像
-  const reply = topN(replyTo, 3).map(([id, c]) => {
+  const reply = topN(replyTo, 10).map(([id, c]) => {
     const a = accounts[id];
-    return { id, ...people.get(id), ...(a && { name: cleanName(a.display_name, a.username), avatar: a.avatar || a.avatar_static }), count: c };
+    return { id, ...people.get(id), ...(a && { name: cleanName(a.display_name, a.username), rawName: a.display_name || a.username, emojis: a.emojis || [], avatar: a.avatar || a.avatar_static }), count: c };
   });
   if (reply[0]) Object.assign(reply[0], friendDetail(reply[0].id));
   const [boostTopId, boostTopCount] = topN(boosted, 1)[0] || [];

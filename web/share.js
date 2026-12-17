@@ -19,7 +19,9 @@ export async function decodeSummary(code) {
   const str = (x, n) => typeof x === 'string' ? [...x].slice(0, n).join('') : '';
   const num = (x, max = 1e9) => Number.isFinite(+x) ? Math.min(max, Math.max(0, Math.round(+x))) : 0;
   return {
-    n: str(o.n, 30), a: str(o.a, 80), av: /^https:\/\/[^\s"'<>]+$/.test(o.av) ? str(o.av, 500) : '',
+    n: str(o.n, 30), nr: str(o.nr, 60), a: str(o.a, 80),
+    e: (Array.isArray(o.e) ? o.e : []).slice(0, 4).filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && /^https:\/\/[^\s"'<>]+$/.test(x[1])).map(([c, u]) => [c, str(u, 300)]),
+    av: /^https:\/\/[^\s"'<>]+$/.test(o.av) ? str(o.av, 500) : '',
     p: str(o.p, 20), pf: str(o.pf, 12), w: str(o.w, 8),
     t: num(o.t), c: num(o.c), l: num(o.l), h: num(o.h, 23), m: Math.max(1, num(o.m, 12)), s: num(o.s, 366), cl: str(o.cl, 60),
   };

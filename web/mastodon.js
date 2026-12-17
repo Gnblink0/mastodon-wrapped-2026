@@ -135,7 +135,9 @@ export function getSession() { return session.get(SESSION_KEY); }
 export function logout() { session.del(SESSION_KEY); }
 
 // 只保留用得到的字段，本机存档小很多
-const slimAccount = a => a && { id: a.id, username: a.username, acct: a.acct, display_name: a.display_name, avatar: a.avatar, avatar_static: a.avatar_static };
+// emojis：昵称里 :shortcode: 自定义表情对应的图片，显示昵称时要用
+const slimAccount = a => a && { id: a.id, username: a.username, acct: a.acct, display_name: a.display_name, avatar: a.avatar, avatar_static: a.avatar_static,
+  emojis: (a.emojis || []).map(e => ({ shortcode: e.shortcode, url: e.url, static_url: e.static_url })) };
 function slim(s) {
   return {
     id: s.id, created_at: s.created_at, visibility: s.visibility, spoiler_text: s.spoiler_text, content: s.content, url: s.url,
