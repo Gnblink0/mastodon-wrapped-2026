@@ -609,7 +609,7 @@ async function currentCardFile() {
   const key = shotKey();
   if (shot?.key === key) return shot.file;
   await document.fonts?.ready; fitSummary(); // 字体还没下完就截，文字会偏宽、换行不同；先等字体，再按最终排版截
-  const blob = await cardToBlob($('#cards .card.on'), { anon: $('#shareAnon').checked });
+  const blob = await cardToBlob($('#cards .card.on'), { anon: $('#shareAnon').checked, refit: fitSummary });
   const file = new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
   if (shot) URL.revokeObjectURL(shot.url);
   shot = { key, file, url: URL.createObjectURL(file) };
@@ -705,11 +705,20 @@ async function showShared(hash) {
   return true;
 }
 // 一屏放下：内容超出时把整张卡等比缩小（称号、结束语长短不一，屏幕也有矮有高）
+// 内容超出时等比缩小。按「内容实际的下边缘 + 底部留白」算超出多少（内容溢出时 scrollHeight 不含底部留白，会算少）；
+// 缩小后文字会重新换行、高度跟着变，所以多算几轮
 function fitBox(container, box) {
   if (!container || !box) return;
   box.style.zoom = 1;
-  const over = container.scrollHeight - container.clientHeight;
-  if (over > 0) box.style.zoom = Math.max(0.6, 1 - over / box.offsetHeight).toFixed(3);
+  for (let i = 0; i < 4; i++) {
+    const cs = getComputedStyle(container), top = container.getBoundingClientRect().top - container.scrollTop;
+    const flow = [...container.children].filter(k => { const s = getComputedStyle(k); return s.display !== 'none' && s.position !== 'absolute'; });
+    const bottom = Math.max(...flow.map(k => k.getBoundingClientRect().bottom - top));
+    const over = bottom + parseFloat(cs.paddingBottom) - container.clientHeight;
+    if (over <= 1) break;
+    const z = parseFloat(box.style.zoom) || 1, h = box.getBoundingClientRect().height;
+    box.style.zoom = Math.max(0.6, z * (1 - over / h)).toFixed(3);
+  }
 }
 function fitShared() { if ($('#shared').classList.contains('on')) fitBox($('#shared'), $('#sharedCard')); }
 // 汇总页内容最多（长昵称、置顶嘟文、分享按钮），放不下时同样等比缩小

@@ -100,19 +100,20 @@ async function viaRelay(url) {
   } catch { return false; }
 }
 
-export async function cardToBlob(card, { anon = false } = {}) {
+export async function cardToBlob(card, { anon = false, refit } = {}) {
   const { domToBlob } = await import(SHOT_URL);
   const wm = Object.assign(document.createElement('div'), { className: 'wm', textContent: `${location.host} · #2026毛象年度总结` });
   card.append(wm); // 图片底部带上网址，截完就移除
   card.classList.add('shooting'); // 存图时隐藏分享按钮等界面元素
   if (anon) card.classList.add('anon');
+  refit?.(); // 按钮藏起来后空间变大，重新算缩放，让内容撑满图片，不留大片空白
   let unlock = () => {};
   try {
     const font = { cssText: await fontCssFor(card.textContent + '✓·→') };
     await document.fonts?.ready;
     unlock = lockLines(card); // 按屏幕上此刻的换行位置把每一行固定住，生成的图片和屏幕一模一样
     return await domToBlob(card, { scale: 1080 / card.offsetWidth, type: 'image/png', font, timeout: 15000, fetchFn: viaRelay });
-  } finally { unlock(); wm.remove(); card.classList.remove('shooting'); if (anon) card.classList.remove('anon'); }
+  } finally { unlock(); wm.remove(); card.classList.remove('shooting'); if (anon) card.classList.remove('anon'); refit?.(); }
 }
 
 // 生成图片时浏览器会把文字重新排一遍，字宽稍有出入就会在别处换行，导致错位。
