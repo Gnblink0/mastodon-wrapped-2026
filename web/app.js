@@ -510,7 +510,8 @@ function buildCards(d) {
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
   // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）
   list.push({ h: profileCard(summaryOf(d)) + `
-    <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div></div>` });
+    <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div>
+      ${d.ai ? '' : '<button class="ai-more" data-ai>想看更深的解析？让 AI 读一读 →</button>'}</div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
@@ -530,6 +531,8 @@ function renderStory() {
   $('#story').className = 'screen on ' + (c.cls || ''); // 控件跟随当前卡片配色
   fitSummary();
   $('#cards .card.on [data-share]')?.addEventListener('click', () => $('#shareBtn').click());
+  // 没用 AI 的人：最后一页提示可以让 AI 读一读，点了回到 AI 页（沿用已经分析好的数据）
+  $('#cards .card.on [data-ai]')?.addEventListener('click', () => showConsent());
 }
 // 不自动播放：点左右两侧、左右滑动或方向键翻页
 function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) return; idx = ni; renderStory(); }
