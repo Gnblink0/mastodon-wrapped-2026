@@ -310,148 +310,12 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .sheet-x{font-size:3.3cqw;color:var(--mute);padding:.6cqh 0}
 #shareBtn{font-weight:700;color:var(--fg)}
 /* 打赏 */
-/* 最后一页的署名（参考 Pastodon 的 Made by），顺带打赏入口 */
-.credit{margin-top:1.6cqh;font-size:2.8cqw;color:var(--mute);letter-spacing:.01em}
-.credit button{color:var(--brand-ink);font-weight:700;text-decoration:underline;text-underline-offset:.25em}
-.tip-intro{font-size:3.3cqw;line-height:1.7;color:var(--ink)}
-.tip-tabs{display:flex;padding:.5cqw;border-radius:2.4cqw;background:#f1f0f5}
-.tip-tabs.single{display:none}
-.tip-tabs button{flex:1;padding:1cqh 0;border-radius:2cqw;font-size:3.1cqw;font-weight:700;color:var(--mute)}
-.tip-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(24,23,29,.12)}
-.tip-pane{display:none;flex-direction:column;gap:1.2cqh}
-.tip-pane.on{display:flex}
-.tip-qr{display:flex;justify-content:center;gap:5cqw}
-.tip-qr figure{margin:0;text-align:center}
-.tip-qr img{width:32cqw;height:32cqw;border-radius:2cqw;box-shadow:0 0 0 1px var(--line);display:block}
-.tip-qr figcaption{margin-top:.8cqh;font-size:2.9cqw;font-weight:700}
-.tip-amts{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:2cqw}
-.tip-amts button,.tip-custom{height:6cqh;border-radius:2cqw;box-shadow:inset 0 0 0 1px var(--line);font-family:var(--num);font-weight:700;font-size:3.6cqw;display:flex;align-items:center;justify-content:center}
-.tip-amts button.on,.tip-custom.on{background:var(--brand-soft);box-shadow:inset 0 0 0 1.5px var(--brand);color:var(--brand-ink)}
-.tip-custom{gap:1cqw;padding:0 2cqw;color:var(--mute)}
-.tip-custom input{width:100%;border:0;background:none;outline:0;font:inherit;color:var(--ink)}
-/* 图片底部的网址，只在存图时临时出现 */
-.wm{position:absolute;left:0;right:0;bottom:2.2cqh;text-align:center;font-family:var(--mono);font-size:2.4cqw;color:var(--sub);letter-spacing:.04em}
-.card.on>.wm{animation:none}
-/* 分享链接打开后的只读页 */
-#shared{justify-content:safe center;overflow-y:auto}
-#shared>*{flex-shrink:0}
-.shared-card{margin:0 0 2.6cqh}
-#privacy>*,#consent>*{flex-shrink:0} /* 内容超高时滚动，别把按钮压扁 */
-#consent .paste{flex:1 0 auto} /* 粘贴框吃掉剩余高度：屏幕高时不留空，贴进来的长回答也看得更多 */
-#privacy .flab{margin-top:3cqh}
-.pv{margin:1cqh 0 0;padding-left:4.5cqw;font-size:3.5cqw;line-height:1.75;color:var(--sub)}
-.pv li+li{margin-top:.8cqh}
-.pv b{color:var(--fg)}
-.agree{display:flex;align-items:center;gap:2cqw;font-size:3.2cqw;color:var(--mute);cursor:pointer}
-.agree input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:4cqw;height:4cqw;margin:0;border-radius:1cqw;background:#fff;box-shadow:inset 0 0 0 1.5px #c9c7d3;cursor:pointer;transition:background .15s,box-shadow .15s}
-.agree input:checked{background:var(--brand);box-shadow:none}
-.agree input:checked::after{content:'';position:absolute;left:1.35cqw;top:.55cqw;width:1.1cqw;height:2.1cqw;border:solid #fff;border-width:0 .55cqw .55cqw 0;transform:rotate(45deg)}
-.agree input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.privacy-link{color:var(--brand-ink);font:inherit;text-decoration:underline;text-underline-offset:.2em}
-.paste{display:none;flex-direction:column;gap:1.2cqh;margin-top:1.2cqh}
-.paste.on{display:flex}
-.paste .steps{font-size:3.2cqw;line-height:1.75;color:var(--mute)}
-.paste .steps b{color:var(--ink)}
-.paste textarea{flex:1 1 auto;min-height:13cqh;height:0;border:0;border-radius:2cqw;background:#f4f4f6;padding:1.4cqh 3cqw;font:inherit;font-size:3.3cqw;line-height:1.6;resize:none;outline:0;color:var(--ink)}
-.peek{font-size:inherit;font-family:inherit;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
-.peek-box{display:none;margin-top:1.2cqh;height:22cqh;flex:none;overflow:auto;background:#f4f4f6;border-radius:2cqw;padding:1.4cqh 3cqw;font-family:var(--mono);font-size:2.2cqw;line-height:1.5;white-space:pre-wrap;word-break:break-all}
-.peek-box.on{display:block}
-#skipAi{flex:none;margin-top:2.4cqh}
-/* 合并后的卡片 */
-.total-n{display:flex;align-items:baseline;gap:2.4cqw;margin-top:1.6cqh}
-.total-n .num{font-size:22cqw;line-height:.95;letter-spacing:-.04em}
-.total-n span:last-child{font-size:4.6cqw;font-weight:700}
-.white .tri,.tri{height:.7cqh;margin:3.2cqh 0 1.8cqh;gap:3px}
-.tri div{border-radius:9px}
-.cols.sm>div+div{border-left:0;padding-left:0}
-.cols.sm .num{font-size:6.6cqw}
-.cols.sm .lab{display:flex;align-items:center}
-.cols.sm .key{width:1.6cqw;height:1.6cqw;border-radius:50%}
-.first-toot{margin:1.4cqh .6cqw 0;transform:rotate(-1deg)}
-.first-toot .tx{-webkit-line-clamp:4;font-size:4.2cqw}
-.pair.sm{grid-template-columns:repeat(3,1fr);margin-top:2.5cqh}
-.pair.sm>div+div{padding-left:4cqw}
-.pair.sm .num{font-size:8cqw}
-.night .months b{background:rgba(239,237,248,.2)}
-.night .months b.hi{background:var(--acc)}
-.night .months b.zero{background:transparent;border-top-color:var(--sub)}
-/* AI 洞见 */
-.ins-h{margin-top:2cqh;font-size:7.4cqw;line-height:1.38}
-.ins-body{margin-top:2.4cqh;font-family:var(--serif);font-weight:500;font-size:4.4cqw;line-height:1.8}
-.ins-ev{padding-top:3.5cqh;display:flex;flex-direction:column;gap:1cqh}
-.ins-toot{transform:rotate(-1deg);margin:1cqh 1cqw 0}
-.ins-toot .tx{-webkit-line-clamp:4;font-size:4cqw}
-.toot mark{background:linear-gradient(transparent 55%,#d9d8ff 55%);color:inherit;padding:0 .2em}
-.ins-q{margin-top:3.5cqh;font-family:var(--serif);font-weight:500;font-size:4.3cqw;line-height:1.75;padding-left:3.5cqw;border-left:3px solid var(--brand)}
-/* 年度人格「鉴定书」：白纸卡 + 斜盖的圆章 */
-.cert{position:relative;margin-top:1.8cqh;background:#fff;color:var(--ink);border-radius:3cqw;padding:2.4cqh 6cqw 2.6cqh;box-shadow:0 1px 0 var(--line),0 14px 34px rgba(28,25,56,.10)}
-.cert-hd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:2.4cqw;letter-spacing:.08em;color:var(--mute);padding-bottom:1.4cqh;border-bottom:1px dashed var(--line)}
-.cert-title{font-weight:900;line-height:1.15;color:var(--brand-ink);margin-top:2cqh;letter-spacing:-.01em}
-.cert-line{margin-top:1.6cqh;font-family:var(--serif);font-weight:500;font-size:4.1cqw;line-height:1.75}
-.cert-ft{display:flex;align-items:center;gap:2.4cqw;margin-top:2.2cqh;padding-top:1.6cqh;border-top:1px dashed var(--line);padding-right:20cqw}
-.cert-ft .fav{width:8cqw;height:8cqw;font-size:3.4cqw;flex:none}
-.cert-ft>div{min-width:0}
-.cert-ft b{display:block;font-size:3.4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cert-ft small{display:block;font-family:var(--mono);font-size:2.3cqw;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stamp{position:absolute;right:4.5cqw;bottom:.6cqh;width:17cqw;height:17cqw;border-radius:50%;border:.7cqw solid var(--brand-ink);box-shadow:inset 0 0 0 .5cqw #fff,inset 0 0 0 .8cqw var(--brand-ink);color:var(--brand-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-14deg);opacity:.82;mix-blend-mode:multiply}
-.stamp small{font-size:2cqw;font-weight:700;letter-spacing:.08em;line-height:1.3}
-.stamp b{font-family:var(--num);font-size:5cqw;line-height:1.05;letter-spacing:-.02em}
-.reasons{margin-top:1cqh;border-top:1px solid var(--rule)}
-.reasons div{display:grid;grid-template-columns:8cqw 1fr;padding:1.3cqh 0;border-bottom:1px solid var(--rule);font-size:3.5cqw;line-height:1.6}
-.reasons div:last-child{border-bottom:0}
-.reasons span{font-family:var(--num);font-weight:700;color:var(--brand-ink)}
-.theme{text-align:center}
-.theme-word{font-weight:900;line-height:1.1;color:var(--brand-ink);margin-top:1cqh;letter-spacing:.02em}
-.dict-def{margin-top:1.2cqh;font-family:var(--mono);font-size:2.7cqw;color:var(--mute);letter-spacing:.02em}
-.tic-line{margin-top:2.4cqh;text-align:center;white-space:nowrap;font-size:3.1cqw;font-weight:700;color:var(--brand-ink);background:var(--brand-soft);border-radius:2cqw;padding:1.2cqh 3cqw;align-self:center}
-.theme-line{margin:1.6cqh auto 0;max-width:74cqw;font-family:var(--serif);font-weight:500;font-size:4.3cqw;line-height:1.7}
-/* 年度关键词 → 统计出的词：一条细线连过去 */
-.kw-bridge{display:flex;flex-direction:column;align-items:center;margin-top:3cqh}
-.kw-bridge::before{content:'';width:1px;height:5cqh;background:var(--brand);opacity:.5;margin-bottom:1.4cqh}
-.chips.center{justify-content:center;margin-top:1.6cqh}
-.chips>span{background:var(--paper)}
-.chips>span.hit{background:var(--brand);color:#fff;box-shadow:0 4px 12px rgba(99,100,255,.25)}
-.chips span.hit .num{color:rgba(255,255,255,.8)}
-/* 年度档案：毛象个人主页 */
-.profile{flex-shrink:0;background:#fff;border-radius:3.4cqw;overflow:hidden;box-shadow:0 1px 0 var(--line),0 14px 34px rgba(28,25,56,.10)}
-.pf-banner{height:11cqh;background:linear-gradient(135deg,#6364ff,#9a8cff 60%,#c9b8ff);position:relative;overflow:hidden}
-.pf-banner span{position:absolute;right:3cqw;bottom:-3.4cqw;font-family:var(--num);font-weight:700;font-size:24cqw;line-height:1;color:rgba(255,255,255,.22);letter-spacing:-.04em}
-.pf-body{padding:0 5cqw 2.4cqh}
-.pf-av{width:16cqw;height:16cqw;font-size:6cqw;margin-top:-8cqw;border:1cqw solid #fff;border-radius:22%;box-sizing:content-box}
-.pf-name{font-size:6cqw;font-weight:900;margin-top:.8cqh}
-/* 昵称里的颜表情和自定义表情：细一号跟在名字后面，不和粗标题字抢 */
-.nowrap{white-space:nowrap}
-/* 隐去身份（分享时可选）：昵称、账号、头像都变成骨架屏一样的色块 */
-.anon .who,.anon :is(.nm small,.pf-acct,.cert-ft small,.top-friend small,.fr>div>small){color:transparent!important;background:rgba(24,23,29,.1);border-radius:.3em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.anon .title .who{background:color-mix(in srgb,var(--fg) 28%,transparent)}
-.anon .who img{visibility:hidden}
-.anon :is(.av,.fav){color:transparent!important;background:#dcdbe3!important}
-.anon :is(.av,.fav) img{display:none}
-.deco{font-weight:400;font-size:.66em;opacity:.72;margin-left:.3em;letter-spacing:0}
-img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
-.deco img.emo{height:1.4em;vertical-align:-.3em}
-.pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
 .pf-badge{display:inline-block;margin-top:1cqh;padding:.4cqh 2.2cqw;border-radius:1.2cqw;background:var(--brand-soft);color:var(--brand-ink);font-size:3cqw;font-weight:700;box-shadow:inset 0 0 0 1px rgba(99,100,255,.25)}
 /* 年度关键词：做成毛象主页上的「精选标签」 */
 .pf-tag{display:flex;align-items:baseline;gap:2cqw;margin-top:1.4cqh}
 .pf-tag span{font-weight:900;font-size:4.4cqw;color:var(--brand-ink)}
 .pf-tag small{font-size:2.6cqw;color:var(--mute)}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
-/* 存图时字宽会比屏幕上略宽，数字和单位、词和次数一律不拆行，否则图片里会错位 */
-.num,.pf-counts span,.top-count,.total-n span,.axis span,.stamp small,.endrow .note{white-space:nowrap}
-/* 存图时：社交圈列表不滚动，只放前 3 名；翻页提示不进图片 */
-.shooting .friends{overflow:visible;max-height:none;-webkit-mask-image:none;mask-image:none;padding-bottom:0}
-.shooting .fr:nth-child(n+4){display:none}
-.pf-counts{display:flex;flex-wrap:wrap;column-gap:5cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
-.pf-counts b{color:var(--ink);font-size:4.6cqw;margin-right:1cqw}
-.pf-counts b small{font-family:var(--sans);font-size:3cqw}
-.pf-fields{margin-top:1.8cqh;border:1px solid var(--line);border-radius:2cqw;overflow:hidden}
-.pf-field{display:grid;grid-template-columns:30cqw 1fr;font-size:3.4cqw}
-.pf-field+.pf-field{border-top:1px solid var(--line)}
-.pf-field span{background:#f6f5fb;color:var(--mute);padding:1cqh 3cqw;font-size:2.9cqw;font-weight:700;letter-spacing:.04em}
-.pf-field b{padding:1cqh 3cqw;font-weight:700}
-.pf-field.ok b{color:#1f8a5b;background:rgba(31,138,91,.07)}
-.pf-field.ok b::before{content:'✓ ';font-weight:900}
 .sum-share{margin-top:2.4cqh;position:relative;z-index:4;pointer-events:auto;display:grid;gap:2.4cqw}
 .sum-share.two{grid-template-columns:1.5fr 1fr}
 .sum-share .btn{font-size:3.6cqw;letter-spacing:.02em}
@@ -591,7 +455,6 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 .pf-field b{padding:1cqh 3cqw;font-weight:700}
 .pf-field.ok b{color:#1f8a5b;background:rgba(31,138,91,.07)}
 .pf-field.ok b::before{content:'✓ ';font-weight:900}
-.sum-share{margin-top:2.4cqh;position:relative;z-index:4;pointer-events:auto;text-align:center}
 .shooting .no-shot{display:none}
 /* 结束语做成「置顶嘟文」：主页卡下面一张微微歪着的纸，像钉上去的 */
 .pf-pinned{flex-shrink:0;margin:1.8cqh 1.6cqw 0;position:relative;transform:rotate(-1.2deg)}
@@ -599,8 +462,6 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 .pf-pinned .tx{font-weight:700;font-size:4.6cqw;line-height:1.6;color:var(--ink)}
 .bst.pin{display:flex;align-items:center;gap:1cqw;color:var(--brand-ink)}
 .bst.pin svg{width:3cqw;height:3cqw;fill:currentColor;transform:rotate(30deg)}
-.sum-persona{font-size:7cqw;font-weight:900;color:var(--brand-ink);margin:.6cqh 0 1cqh}
-.sum-closing{margin-top:3cqh;font-family:var(--serif);font-weight:500;font-size:4.4cqw;line-height:1.7}
 </style>
 </head>
 <body>
