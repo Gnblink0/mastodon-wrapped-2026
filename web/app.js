@@ -617,7 +617,7 @@ $('#shareNative').onclick = async () => {
 
 // ---------- 打赏：微信 / 支付宝收款码；海外走 Stripe（服务端没配置 Stripe 时只显示收款码） ----------
 let tipAmount = 5, intlChecked = false;
-const setTipAmount = n => { tipAmount = n; $('#tipPay').textContent = `用 Stripe 打赏 $${n} →`; };
+const setTipAmount = n => { tipAmount = n; $('#tipPay').textContent = `用 Stripe 打赏 US$${n} →`; };
 function switchTip(tab) {
   document.querySelectorAll('#tipTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('.tip-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
