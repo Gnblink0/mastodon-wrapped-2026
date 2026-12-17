@@ -513,7 +513,7 @@ function buildCards(d) {
   list.push({ h: profileCard(summaryOf(d)) + `
     <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div>
       ${d.ai ? '' : '<button class="ai-more" data-ai>想看更深的解析？让 AI 读一读 →</button>'}
-      <div class="credit">Made by <a href="https://m.cmx.im/@Gnpink" target="_blank" rel="noopener" title="作者的毛象主页">🐻‍❄️</a> with ❤️ for the Fediverse · <button data-tip>打赏</button></div></div>` });
+      <div class="credit">Made by 🐻‍❄️ with ❤️ for the Fediverse · <button data-tip>打赏</button></div></div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
