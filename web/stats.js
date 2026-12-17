@@ -9,6 +9,9 @@ export const NO_EXTRA = { dm: false, priv: false, cw: false };
 export const visOk = (s, opt = NO_EXTRA) => SHOWABLE.has(s.visibility) || (opt.priv && s.visibility === 'private') || (opt.dm && s.visibility === 'direct');
 export const canShow = (s, opt = NO_EXTRA) => visOk(s, opt) && (!s.spoiler_text || opt.cw);
 
+// 繁体用户也要过滤停用词：先把常见繁体字转成简体再查表（显示时仍是原文）
+const T2S = new Map([...'這個們麼沒現說時樣還會對後經過讓從裡裏點開覺頭種東歡實際應該無嗎為來與並卻將當於兒誰陣邊問題機關傳記錄見話聽讀寫買賣場長門間電車給絕準備發認識總導較雖況據進衝衛處嚴兩幾類學習歲號網頁貓熱鬧錢錯難帶動態變體專業團條試'].map((c, i) => [c, '这个们么没现说时样还会对后经过让从里里点开觉头种东欢实际应该无吗为来与并却将当于儿谁阵边问题机关传记录见话听读写买卖场长门间电车给绝准备发认识总导较虽况据进冲卫处严两几类学习岁号网页猫热闹钱错难带动态变体专业团条试'[i]]));
+export const toSimp = w => [...w].map(c => T2S.get(c) || c).join('');
 const STOPWORDS = new Set(('的 了 是 我 你 他 她 它 们 这 那 就 都 也 和 在 有 不 没 吗 吧 啊 呢 哦 嗯 呀 么 什么 怎么 一个 一下 一些 这个 那个 这样 那样 自己 我们 你们 他们 '
   + '还是 但是 因为 所以 如果 然后 就是 可以 没有 不是 还有 已经 现在 今天 时候 觉得 知道 真的 感觉 其实 可能 应该 一样 东西 为什么 '
   + '也是 也不 一直 有点 有没有 不过 而且 或者 只是 这么 那么 好像 大家 别人 一定 不会 不能 不要 需要 开始 发现 看到 出来 起来 一起 这种 那种 '
@@ -72,14 +75,18 @@ function tokenizeRaw(text) {
   const out = [];
   for (const { segment, isWordLike } of segmenter.segment(clean)) {
     const w = segment.toLowerCase();
-    if (isWordLike && w.length >= 2 && !/^\d+$/.test(w) && !STOPWORDS.has(w) && ![...w].every(c => FUNCTION_CHARS.has(c))) out.push(w);
+    const sw = toSimp(w);
+    if (isWordLike && w.length >= 2 && !/^\d+$/.test(w) && !STOPWORDS.has(sw) && ![...sw].every(c => FUNCTION_CHARS.has(c))) out.push(w);
   }
   return out;
 }
 
+// 关键词统一按「提到这个词的嘟文条数」算：一条嘟文里说几遍都只算一条；链接文字不算
+// （年度关键词、AI 候选词也用同一口径：见 persona.js / signals.js）
+export const wordSource = s => stripHtml(s.content, { links: 'drop' });
 function keywords(texts) {
   const words = new Map();
-  for (const t of texts) for (const w of tokenize(t)) inc(words, w);
+  for (const t of texts) for (const w of new Set(tokenize(t))) inc(words, w);
   return topN(words, 9);
 }
 
@@ -173,7 +180,7 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
   const [boostTopId, boostTopCount] = topN(boosted, 1)[0] || [];
 
   // 关键词、标签、emoji：只用公开 / 不公开的嘟文
-  const texts = own.filter(s => visOk(s, opt)).map(s => stripHtml(s.content, { links: 'drop' }));
+  const texts = own.filter(s => canShow(s, opt)).map(wordSource); // 和卡片能展示的嘟文同一范围（默认公开、不公开、无 CW）
   const tags = new Map(), emoji = new Map();
   for (const s of own) if (visOk(s, opt)) for (const t of s.tags || []) inc(tags, t.name.toLowerCase());
   for (const t of texts) for (const e of t.match(/\p{Extended_Pictographic}/gu) || []) inc(emoji, e);

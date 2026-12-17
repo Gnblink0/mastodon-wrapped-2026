@@ -2,6 +2,7 @@ import { parseInstance, startLogin, finishLogin, getSession, fetchYear, fetchAcc
 import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, canShow, NO_EXTRA } from './stats.js';
 import { dataExtras, GENERIC } from './persona.js';
+import { toSimp } from './stats.js';
 // 统计 + 不用 AI 也有的人格、年度关键词、口头禅、年度连载
 // 隐私选项（首页）：总结里要不要包含私信、仅关注者、带 CW 的正文。默认都不包含，选择记在本机
 const INC_KEY = 'tr-include';
@@ -484,11 +485,11 @@ function buildCards(d) {
       ${d.yearWord.example ? `<div class="theme-line">「${esc(d.yearWord.example)}」</div>` : ''}
     </div>
     <div class="kw-bridge"><span class="lab">你今年最常说的词</span></div>
-    <div class="chips center">${words.filter(w => w[0] !== d.yearWord.word && !GENERIC.has(w[0])).slice(0, 6).map(chip).join('')}</div>
+    <div class="chips center">${words.filter(w => w[0] !== d.yearWord.word && !GENERIC.has(toSimp(w[0]))).slice(0, 6).map(chip).join('')}</div>
     ${ticLine}` });
   else if (words.length) list.push({ cls: 'white', h: `
     <div class="lab">你今年最常说的词</div>
-    <div class="big-word"><b>${esc(wordText(words[0][0]))}</b><span class="note">${picked ? '' : '出现 '}<span class="num" style="font-size:7cqw;color:var(--fg)">${words[0][1]}</span> ${picked ? '条嘟文提到' : '次'}</span></div>
+    <div class="big-word"><b>${esc(wordText(words[0][0]))}</b><span class="note"><span class="num" style="font-size:7cqw;color:var(--fg)">${words[0][1]}</span> 条嘟文提到</span></div>
     <div class="chips">${words.slice(1).map(chip).join('')}</div>
     <div class="tags">${[...d.tags, ...d.emoji].map(esc).join('　')}</div>
     <div class="quip">${cap('words', `「${esc(wordText(words[0][0]))}」是你今年说得最多的词。`)}</div>` });

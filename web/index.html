@@ -257,21 +257,36 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .c-sub{display:flex;justify-content:space-between;align-items:baseline;gap:2cqw;margin-top:1cqh;font-size:2.6cqw;color:var(--mute)}
 .c-sub .peek{font-size:2.9cqw;flex:none}
 .c-skip{margin-top:1.8cqh;font-size:3.2cqw;color:var(--mute);align-self:center}
-.inc-box{margin-top:.4cqh;font-size:3cqw;color:var(--mute)}
-.inc-box summary{cursor:pointer;list-style:none;font-weight:700;color:var(--brand-ink);font-size:3.1cqw}
+.inc-box{margin-top:.4cqh}
+.inc-box summary{cursor:pointer;list-style:none;font-weight:700;color:var(--brand-ink);font-size:3.1cqw;padding:.4cqh 0}
 .inc-box summary::-webkit-details-marker{display:none}
 .inc-box summary::before{content:'＋ '}
 .inc-box[open] summary::before{content:'－ '}
 .inc-box summary span{font-weight:400;color:var(--mute);margin-left:1.6cqw}
-.inc-box .agree{margin-top:1cqh;align-items:flex-start;line-height:1.5}
-.inc-box .agree b{color:var(--ink)}
-.inc-box .agree input{margin-top:.3cqh}
 .inc-box .note:empty{display:none}
 .inc-box .note{margin-top:.8cqh;color:var(--brand-ink)}
-.ai-inc{display:flex;flex-wrap:wrap;align-items:center;gap:.6cqh 3.6cqw;margin-top:1.2cqh;font-size:3cqw;color:var(--mute)}
-.ai-inc label{display:flex;align-items:center;gap:1.2cqw;color:var(--ink);cursor:pointer}
-.ai-inc input{width:3.6cqw;height:3.6cqw;accent-color:var(--brand);margin:0}
-.ai-inc label.off{opacity:.4;cursor:not-allowed}
+/* 开关列表：左边名称 + 一行说明，右边开关 */
+.opt{display:flex;align-items:center;justify-content:space-between;gap:3cqw;padding:1.3cqh 0;border-top:1px solid var(--line);cursor:pointer}
+.inc-box summary+.opt{margin-top:.8cqh}
+.opt b{display:block;font-size:3.3cqw;color:var(--ink)}
+.opt small{display:block;font-size:2.6cqw;color:var(--mute);margin-top:.3cqh}
+.switch{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:9.4cqw;height:5.6cqw;margin:0;border-radius:99px;background:#dcdbe3;cursor:pointer;transition:background .2s}
+.switch::after{content:'';position:absolute;top:.6cqw;left:.6cqw;width:4.4cqw;height:4.4cqw;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(24,23,29,.25);transition:transform .2s}
+.switch:checked{background:var(--brand)}
+.switch:checked::after{transform:translateX(3.8cqw)}
+.switch:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* AI 页的「也发给 AI」：药丸按钮，选中变紫 */
+.ai-inc{display:flex;flex-wrap:wrap;align-items:center;gap:.8cqh 1.8cqw;margin-top:1.2cqh;font-size:2.9cqw;color:var(--mute)}
+.ai-inc>span{margin-right:.6cqw}
+.pill{position:relative;cursor:pointer}
+.pill input{position:absolute;opacity:0;pointer-events:none}
+.pill span{display:inline-block;padding:.6cqh 2.8cqw;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-weight:500;transition:background .15s,color .15s}
+.pill span::before{content:'＋ ';color:var(--mute)}
+.pill input:checked+span{background:var(--brand);color:#fff;box-shadow:none}
+.pill input:checked+span::before{content:'✓ ';color:#fff}
+.pill input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.pill.off{cursor:not-allowed}
+.pill.off span{opacity:.35}
 /* 隐私须知 */
 #privacy{overflow-y:auto}
 /* 分享面板 */
@@ -298,7 +313,10 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .pv li+li{margin-top:.8cqh}
 .pv b{color:var(--fg)}
 .agree{display:flex;align-items:center;gap:2cqw;font-size:3.2cqw;color:var(--mute);cursor:pointer}
-.agree input{width:3.8cqw;height:3.8cqw;accent-color:var(--brand);flex:none;margin:0}
+.agree input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:4cqw;height:4cqw;margin:0;border-radius:1cqw;background:#fff;box-shadow:inset 0 0 0 1.5px #c9c7d3;cursor:pointer;transition:background .15s,box-shadow .15s}
+.agree input:checked{background:var(--brand);box-shadow:none}
+.agree input:checked::after{content:'';position:absolute;left:1.35cqw;top:.55cqw;width:1.1cqw;height:2.1cqw;border:solid #fff;border-width:0 .55cqw .55cqw 0;transform:rotate(45deg)}
+.agree input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .privacy-link{color:var(--brand-ink);font:inherit;text-decoration:underline;text-underline-offset:.2em}
 .paste{display:none;flex-direction:column;gap:1.2cqh;margin-top:1.2cqh}
 .paste.on{display:flex}
@@ -433,9 +451,9 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
       <!-- 隐私选项：总结里要不要包含私信、仅关注者、带 CW 的嘟文（默认都不包含） -->
       <details class="inc-box">
         <summary>隐私选项<span id="incSum"></span></summary>
-        <label class="agree"><input type="checkbox" id="incDm"><span><b>私信</b>：拉取并参与统计（默认拉取时就丢弃）</span></label>
-        <label class="agree"><input type="checkbox" id="incPriv"><span><b>仅关注者</b>可见的嘟文：正文可以出现在卡片上（默认只计数）</span></label>
-        <label class="agree"><input type="checkbox" id="incCw"><span>带 <b>CW</b> 的嘟文：正文可以出现在卡片上（默认不展示）</span></label>
+        <label class="opt"><span><b>私信</b><small>拉取并参与统计 · 默认拉取时就丢弃</small></span><input type="checkbox" class="switch" id="incDm"></label>
+        <label class="opt"><span><b>仅关注者可见的嘟文</b><small>正文可以出现在卡片上 · 默认只计数</small></span><input type="checkbox" class="switch" id="incPriv"></label>
+        <label class="opt"><span><b>带 CW 的嘟文</b><small>正文可以出现在卡片上 · 默认不展示</small></span><input type="checkbox" class="switch" id="incCw"></label>
         <p class="note" id="incHint"></p>
       </details>
     </div>
@@ -507,7 +525,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
     <div class="lab">最后一步 · 可选</div>
     <div class="title c-title">让 AI 读一读你的 2026</div>
     <p class="note c-note">用你自己的 AI 对话生成，本站不调用任何 AI 接口<br>只发送 <span id="sizeNote"></span> · <button class="peek" id="peekBtn">看看内容</button></p>
-    <div class="ai-inc"><span>也发给 AI：</span><label><input type="checkbox" id="aiPriv">仅关注者</label><label><input type="checkbox" id="aiCw">带 CW</label><label id="aiDmLabel"><input type="checkbox" id="aiDm">私信</label></div>
+    <div class="ai-inc"><span>也发给 AI</span><label class="pill"><input type="checkbox" id="aiPriv"><span>仅关注者</span></label><label class="pill"><input type="checkbox" id="aiCw"><span>带 CW</span></label><label class="pill" id="aiDmLabel"><input type="checkbox" id="aiDm"><span>私信</span></label></div>
     <pre class="peek-box" id="peekBox"></pre>
 
     <div class="c-step"><b>①</b> 点一个 AI，内容自动复制好，粘贴发给它</div>

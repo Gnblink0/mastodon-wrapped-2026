@@ -4,7 +4,7 @@
 // 发送内容 = 信号 + 全部公开、无 CW 嘟文的全文（不抽样，抽样会丢掉洞见）。
 // 私信在拉取时已丢弃；仅关注者和带 CW 的嘟文正文永远不会发送。
 
-import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc } from './stats.js';
+import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc, wordSource } from './stats.js';
 
 const DAY = 86400_000;
 const MONTHS = 12;
@@ -88,7 +88,7 @@ export function buildPayload({ me, statuses, fetchedAt }, stats, opt = NO_EXTRA)
     add('burst_day', {
       note: '发嘟异常多的一天', date: day, count, usual_per_active_day: round1(avgPerActiveDay),
       samples: that.map(s => quote(s, 80)),
-      top_words: topN(that.reduce((m, s) => { for (const w of tokenize(textOf.get(s.id))) inc(m, w); return m; }, new Map()), 5).map(([w]) => w),
+      top_words: topN(that.reduce((m, s) => { for (const w of new Set(tokenize(wordSource(s)))) inc(m, w); return m; }, new Map()), 5).map(([w]) => w),
     });
   }
 
@@ -96,7 +96,7 @@ export function buildPayload({ me, statuses, fetchedAt }, stats, opt = NO_EXTRA)
   const wordMonths = new Map();
   for (const s of showable) {
     const m = at(s).getMonth();
-    for (const w of new Set(tokenize(textOf.get(s.id)))) {
+    for (const w of new Set(tokenize(wordSource(s)))) {
       if (!wordMonths.has(w)) wordMonths.set(w, monthSeries());
       wordMonths.get(w)[m]++;
     }

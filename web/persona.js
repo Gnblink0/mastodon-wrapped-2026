@@ -1,7 +1,7 @@
 // 不用 AI 也有的「年度人格 / 年度关键词 / 口头禅 / 年度连载」：全部由规则从数据里算出来
 // 人格称号 = 节奏形容词 + 社交方式职业，各自挑数据里最突出的那一项（分数 = 指标 / 门槛，≥1 才算数）
 
-import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc } from './stats.js';
+import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc, wordSource, toSimp } from './stats.js';
 
 const DAY = 86400_000;
 const at = s => new Date(s.created_at);
@@ -27,12 +27,12 @@ export function dataExtras({ me, statuses }, stats, opt = NO_EXTRA) {
 
   // ---------- 年度关键词：贯穿全年（出现的月份多）比单纯出现次数多更重要 ----------
   const wordMonths = new Map();
-  for (const s of showable) for (const w of new Set(tokenize(textOf.get(s.id)))) {
+  for (const s of showable) for (const w of new Set(tokenize(wordSource(s)))) {
     if (!wordMonths.has(w)) wordMonths.set(w, Array(12).fill(0));
     wordMonths.get(w)[at(s).getMonth()]++;
   }
   const activeMonths = Math.max(1, stats.months.filter(Boolean).length);
-  const yw = [...wordMonths].filter(([w]) => !GENERIC.has(w) && !FILLER.has(w))
+  const yw = [...wordMonths].filter(([w]) => !GENERIC.has(toSimp(w)) && !FILLER.has(toSimp(w)))
     .map(([w, s]) => { const n = s.reduce((a, b) => a + b, 0), months = s.filter(Boolean).length; return { w, total: n, months, score: (months / activeMonths) ** 1.5 * Math.log(n + 1) }; })
     .filter(x => x.total >= 5).sort((a, b) => b.score - a.score)[0];
   let yearWord = null;
