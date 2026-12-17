@@ -470,7 +470,7 @@ async function shareLinkFor(withCard) {
 }
 function defaultShareText(v, link) {
   const who = v.p ? `「${v.p}」` : `一只${v.pf}`;
-  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n#2026毛象年度总结`;
+  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n\n#2026毛象年度总结`;
 }
 const closeShare = () => $('#shareSheet').classList.remove('on');
 $('#shareBtn').onclick = async () => {
