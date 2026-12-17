@@ -1,6 +1,27 @@
 import { parseInstance, startLogin, finishLogin, getSession, fetchYear, fetchAccounts, logout, MastodonError } from './mastodon.js';
 import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, SHOWABLE } from './stats.js';
+import { dataExtras, GENERIC } from './persona.js';
+// 统计 + 不用 AI 也有的人格、年度关键词、口头禅、年度连载
+const analyzeHere = d => { const s = computeStats(d); return { stats: s.quiet ? s : Object.assign(s, dataExtras(d, s)), payload: null }; };
+// 优先放到后台线程算（见 analyze-worker.js）；浏览器不支持模块 Worker 或出错时，退回在页面里算
+let worker = null, workerBroken = false, jobSeq = 0;
+function analyze(d) {
+  if (!workerBroken && !worker) {
+    try { worker = new Worker('/analyze-worker.js', { type: 'module' }); worker.onerror = () => { workerBroken = true; }; }
+    catch { workerBroken = true; }
+  }
+  if (workerBroken) return Promise.resolve(analyzeHere(d));
+  const id = ++jobSeq;
+  return new Promise(resolve => {
+    const done = r => { worker.removeEventListener('message', onMsg); worker.removeEventListener('error', onErr); resolve(r); };
+    const onMsg = ({ data: r }) => { if (r.id === id) done(r.error ? analyzeHere(d) : r); };
+    const onErr = () => { workerBroken = true; done(analyzeHere(d)); };
+    worker.addEventListener('message', onMsg); worker.addEventListener('error', onErr);
+    worker.postMessage({ id, archive: { instance: d.instance, me: d.me, statuses: d.statuses, accounts: d.accounts || {}, fetchedAt: d.fetchedAt } });
+  });
+}
+let prepared = null; // 后台线程顺手算好的 AI 信号，进「让 AI 读一读」页时直接用
 import { buildPayload } from './signals.js';
 import { buildChatPrompt, parseReply } from './ai.js';
 import { encodeSummary, decodeShareHash, lookupProfile, createShortLink, fetchShortLink, cardToBlob, SHARE_PREFIX } from './share.js';
@@ -130,8 +151,21 @@ async function load(sess) {
   }, 260);
 
   try {
+    let fetched = 0, countdown = null;
     data = await fetchYear(sess, {
+      // 实例限速（默认每 5 分钟 300 次请求）：显示倒计时，等它恢复后自动继续
+      onWait(ms) {
+        clearInterval(countdown);
+        const until = Date.now() + ms;
+        const tick = () => {
+          const left = Math.ceil((until - Date.now()) / 1000);
+          if (left <= 0) return clearInterval(countdown);
+          $('#rewMeta').textContent = `实例限速了，${left} 秒后自动继续（已倒带 ${fmt(fetched)} 条）`;
+        };
+        tick(); countdown = setInterval(tick, 1000);
+      },
       onProgress({ count, oldest, page }) {
+        clearInterval(countdown); fetched = count;
         const p = Math.min(1, Math.max(0, (now - oldest) / (now - start)));
         $('#rewMeta').textContent = `已倒带 ${fmt(count)} 条`;
         $('#barFill').style.width = `${p * 100}%`;
@@ -150,12 +184,12 @@ async function load(sess) {
   }
   $('#barFill').style.width = '100%';
   $('#rewDate').textContent = '01.01';
-  $('#rewMeta').textContent = `倒带完毕，共 ${fmt(data.statuses.length)} 条`;
-  stats = computeStats(data);
+  $('#rewMeta').textContent = `倒带完毕，共 ${fmt(data.statuses.length)} 条 · 正在分析`;
+  ({ stats, payload: prepared } = await analyze(data));
   // 回复最多的几个人：查一下真实昵称和头像
   if (stats.reply?.length) {
     data.accounts = await fetchAccounts(sess, stats.reply.map(p => p.id)).catch(() => ({}));
-    stats = computeStats(data);
+    ({ stats, payload: prepared } = await analyze(data));
   }
   if (await persist()) $('#rewMeta').textContent = `倒带完毕，共 ${fmt(data.statuses.length)} 条 · 已保存到本机`;
   setTimeout(() => {
@@ -181,9 +215,15 @@ function showLanding() {
   }
   show('landing');
 }
-$('#resumeBtn').onclick = () => {
+// 从本机存档继续：分析期间按钮显示「正在整理」，几万条嘟文时也不会像卡住
+async function analyzeArchive(btn) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = '正在整理…';
   data = { ...archive, fetchedAt: new Date(archive.fetchedAt) };
-  stats = computeStats(data);
+  try { ({ stats, payload: prepared } = await analyze(data)); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+$('#resumeBtn').onclick = async () => {
+  await analyzeArchive($('#resumeBtn'));
   stats.ai = archive.ai;
   if (stats.ai || stats.quiet) startStory(); else showConsent();
 };
@@ -194,9 +234,8 @@ $('#refetchBtn').onclick = () => {
   $('#instance').value = archive.instance; $('#instance').dispatchEvent(new Event('input'));
 };
 // 重新生成 AI 洞见：沿用已保存的嘟文，回到「让 AI 读一读」页
-$('#redoAiBtn').onclick = () => {
-  data = { ...archive, fetchedAt: new Date(archive.fetchedAt) };
-  stats = computeStats(data);
+$('#redoAiBtn').onclick = async () => {
+  await analyzeArchive($('#redoAiBtn'));
   showConsent();
 };
 $('#switchBtn').onclick = () => $('#panel').classList.remove('has-archive');
@@ -213,7 +252,7 @@ $('#homeBtn').onclick = () => showLanding();
 let payload, prompt;
 
 function showConsent() {
-  payload = buildPayload(data, stats);
+  payload = prepared || buildPayload(data, stats);
   prompt = buildChatPrompt(payload);
   const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : fmt(n);
   $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条公开、无 CW 的嘟文（约 ${wan(prompt.length)} 字）`;
@@ -277,7 +316,7 @@ function summaryOf(d) {
   const ai = d.ai || {};
   // 昵称里用到的自定义表情最多带 4 个，免得链接太长
   const raw = d.rawName || d.name, e = (d.emojis || []).filter(x => raw.includes(`:${x.shortcode}:`)).slice(0, 4).map(x => [x.shortcode, x.url || x.static_url]);
-  return { n: shortName(d.name), nr: raw, e, a: d.acct, av: d.avatar || '', p: ai.persona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
+  return { n: shortName(d.name), nr: raw, e, a: d.acct, av: d.avatar || '', p: ai.persona?.title || d.dataPersona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
     t: d.total, c: d.chars, l: d.likes, h: d.peakHour, m: d.peakMonth, s: d.streak, cl: ai.closing || '' };
 }
 function profileCard(v) {
@@ -389,6 +428,7 @@ function buildCards(d) {
   const words = picked ? [ai.keywords[0], ...ai.keywords.slice(1).sort((a, b) => b[1] - a[1])] : d.words;
   const wordText = w => /^[a-z]{1,3}$/.test(w) ? w.toUpperCase() : w; // ai → AI
   const theme = ai.theme, from = new Set(theme?.from || []);
+  const ticLine = d.tic ? `<div class="tic-line">年度口头禅「${esc(d.tic.phrase)}」· ${d.tic.count} 次 · 最常在${d.tic.when}</div>` : '';
   const chip = w => `<span class="${from.has(w[0]) ? 'hit' : ''}">${esc(wordText(w[0]))}<span class="num">${w[1]}</span></span>`;
   if (theme) list.push({ cls: 'white', h: `
     <div class="theme">
@@ -398,7 +438,19 @@ function buildCards(d) {
     </div>
     <div class="kw-bridge"><span class="lab">它藏在你今年最常说的词里</span></div>
     <div class="chips center">${words.map(chip).join('')}</div>
-    <div class="note" style="text-align:center;margin-top:1.4cqh">数字为提到该词的嘟文条数${from.size ? ' · 紫色是撑起年度关键词的词' : ''}</div>` });
+    <div class="note" style="text-align:center;margin-top:1.4cqh">数字为提到该词的嘟文条数${from.size ? ' · 紫色是撑起年度关键词的词' : ''}</div>
+    ${ticLine}` });
+  // 没有 AI：按「贯穿全年」挑出的年度关键词，配一句自己的原话当例句，像查词典
+  else if (d.yearWord) list.push({ cls: 'white', h: `
+    <div class="theme">
+      <div class="lab">年度关键词</div>
+      <div class="theme-word" style="font-size:${Math.min(24, 80 / [...d.yearWord.word].length).toFixed(1)}cqw">${esc(wordText(d.yearWord.word))}</div>
+      <div class="dict-def">你的 2026：${d.yearWord.months} 个月里都提到它，一共 ${d.yearWord.total} 条</div>
+      ${d.yearWord.example ? `<div class="theme-line">「${esc(d.yearWord.example)}」</div>` : ''}
+    </div>
+    <div class="kw-bridge"><span class="lab">你今年最常说的词</span></div>
+    <div class="chips center">${words.filter(w => w[0] !== d.yearWord.word && !GENERIC.has(w[0])).slice(0, 6).map(chip).join('')}</div>
+    ${ticLine}` });
   else if (words.length) list.push({ cls: 'white', h: `
     <div class="lab">你今年最常说的词</div>
     <div class="big-word"><b>${esc(wordText(words[0][0]))}</b><span class="note">${picked ? '' : '出现 '}<span class="num" style="font-size:7cqw;color:var(--fg)">${words[0][1]}</span> ${picked ? '条嘟文提到' : '次'}</span></div>
@@ -406,17 +458,18 @@ function buildCards(d) {
     <div class="tags">${[...d.tags, ...d.emoji].map(esc).join('　')}</div>
     <div class="quip">${cap('words', `「${esc(wordText(words[0][0]))}」是你今年说得最多的词。`)}</div>` });
 
-  // 年度人格：做成一张盖了章的「鉴定书」纸卡，依据列在下面
-  if (ai.persona) list.push({ cls: 'soft', h: `
-    <div class="lab">AI 读完你的 2026，觉得你是</div>
+  // 年度人格：做成一张盖了章的「鉴定书」纸卡，依据列在下面。有 AI 用 AI 的，没有就用数据算出来的
+  const per = ai.persona || d.dataPersona;
+  if (per) list.push({ cls: 'soft', h: `
+    <div class="lab">${ai.persona ? 'AI 读完你的 2026，觉得你是' : '按你这一年的数据，你是'}</div>
     <div class="cert">
       <div class="cert-hd"><span>年度人格鉴定</span><span>No.2026</span></div>
-      <div class="cert-title" style="font-size:${Math.min(12.5, 68 / [...ai.persona.title].length).toFixed(1)}cqw">${esc(ai.persona.title)}</div>
-      ${ai.persona.line ? `<div class="cert-line">${esc(ai.persona.line)}</div>` : ''}
+      <div class="cert-title" style="font-size:${Math.min(12.5, 68 / [...per.title].length).toFixed(1)}cqw">${esc(per.title)}</div>
+      ${per.line ? `<div class="cert-line">${esc(per.line)}</div>` : ''}
       <div class="cert-ft">${avatarHtml(meP, 'fav')}<div><b>${myName}</b><small>${esc(d.acct)}</small></div></div>
-      <div class="stamp"><small>时间线倒带</small><b>2026</b><small>已鉴定</small></div>
+      <div class="stamp"><small>时间线倒带</small><b>2026</b><small>${ai.persona ? '已鉴定' : '数据鉴定'}</small></div>
     </div>
-    ${ai.persona.reasons?.length ? `<div class="lab" style="margin-top:3cqh">鉴定依据</div><div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
+    ${per.reasons?.length ? `<div class="lab" style="margin-top:3cqh">鉴定依据</div><div class="reasons">${per.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
 
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
   // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）

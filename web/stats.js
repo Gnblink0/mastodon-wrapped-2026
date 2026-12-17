@@ -27,7 +27,13 @@ export function countWords(text) {
 export const cleanName = (name, fallback) => (name || '').replace(/:[\w-]+:/g, '').replace(/\s+/g, ' ').trim() || fallback;
 
 // links: 'short' 按毛象自己的方式缩短链接（github.com/xxx…）；'drop' 去掉所有链接、@ 和标签
+// 同一条嘟文会被统计、人格、AI 信号反复处理；把去 HTML 和分词的结果缓存起来，几万条嘟文时快很多
+const memo = (cache, key, make) => { let v = cache.get(key); if (v === undefined) { v = make(); if (cache.size > 200_000) cache.clear(); cache.set(key, v); } return v; };
+const stripCache = new Map(), tokenCache = new Map();
 export function stripHtml(html = '', { links = 'short' } = {}) {
+  return memo(stripCache, links + html, () => stripHtmlRaw(html, links));
+}
+function stripHtmlRaw(html, links) {
   const h = links === 'drop'
     ? html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, ' ')
     : html.replace(/<span class="invisible">[\s\S]*?<\/span>/gi, '').replace(/<span class="ellipsis">([\s\S]*?)<\/span>/gi, '$1…');
@@ -55,7 +61,8 @@ function personaOf(hours, total) {
 
 const segmenter = new Intl.Segmenter('zh', { granularity: 'word' });
 // 把一段文字切成可统计的词：跳过单字（多为虚词）、纯数字和停用词
-export function tokenize(text) {
+export function tokenize(text) { return memo(tokenCache, text, () => tokenizeRaw(text)); }
+function tokenizeRaw(text) {
   const clean = text.replace(/https?:\/\/\S+/g, ' ').replace(/[@#][\w\u4e00-\u9fff.@-]+/g, ' ');
   const out = [];
   for (const { segment, isWordLike } of segmenter.segment(clean)) {

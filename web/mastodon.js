@@ -36,7 +36,7 @@ export class MastodonError extends Error {
   constructor(message, { status, kind } = {}) { super(message); this.status = status; this.kind = kind; }
 }
 
-async function request(instance, path, { token, method = 'GET', body, signal } = {}) {
+async function request(instance, path, { token, method = 'GET', body, signal, onWait } = {}) {
   for (let attempt = 0; ; attempt++) {
     let res;
     try {
@@ -55,8 +55,9 @@ async function request(instance, path, { token, method = 'GET', body, signal } =
     }
     // 速率限制：默认每 5 分钟 300 次。触发后等到重置时间再继续
     if (res.status === 429 && attempt < 5) {
-      const reset = Date.parse(res.headers.get('x-ratelimit-reset')) || Date.now() + 30_000;
-      await sleep(Math.max(1000, reset - Date.now()));
+      const wait = Math.max(1000, (Date.parse(res.headers.get('x-ratelimit-reset')) || Date.now() + 30_000) - Date.now());
+      onWait?.(wait); // 告诉页面要等多久，免得看起来像卡住
+      await sleep(wait);
       continue;
     }
     if (res.status >= 500 && attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }
@@ -158,12 +159,12 @@ export async function fetchAccounts({ instance, token }, ids) {
 }
 
 // 拉取本人 2026 年的全部嘟文（含回复、转嘟）。私信在这里就丢弃，后续任何环节都看不到
-export async function fetchYear({ instance, token }, { onProgress, signal } = {}) {
+export async function fetchYear({ instance, token }, { onProgress, onWait, signal } = {}) {
   const me = await request(instance, '/api/v1/accounts/verify_credentials', { token, signal });
   const statuses = [];
   let maxId = '';
   for (;;) {
-    const page = await request(instance, `/api/v1/accounts/${me.id}/statuses?limit=40${maxId && `&max_id=${maxId}`}`, { token, signal });
+    const page = await request(instance, `/api/v1/accounts/${me.id}/statuses?limit=40${maxId && `&max_id=${maxId}`}`, { token, signal, onWait });
     if (!page.length) break;
     let reachedStart = false;
     for (const st of page) {
