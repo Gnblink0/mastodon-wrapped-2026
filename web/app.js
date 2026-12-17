@@ -1,9 +1,15 @@
 import { parseInstance, startLogin, finishLogin, getSession, fetchYear, fetchAccounts, logout, MastodonError } from './mastodon.js';
 import { loadArchive, saveArchive, clearArchive } from './store.js';
-import { computeStats, stripHtml, SHOWABLE } from './stats.js';
+import { computeStats, stripHtml, canShow, NO_EXTRA } from './stats.js';
 import { dataExtras, GENERIC } from './persona.js';
 // 统计 + 不用 AI 也有的人格、年度关键词、口头禅、年度连载
-const analyzeHere = d => { const s = computeStats(d); return { stats: s.quiet ? s : Object.assign(s, dataExtras(d, s)), payload: null }; };
+// 隐私选项（首页）：总结里要不要包含私信、仅关注者、带 CW 的正文。默认都不包含，选择记在本机
+const INC_KEY = 'tr-include';
+let include = { ...NO_EXTRA };
+try { include = { ...NO_EXTRA, ...JSON.parse(localStorage.getItem(INC_KEY) || '{}') }; } catch {}
+// AI 页的「也发给 AI」：每次进 AI 页都重置为都不发
+let aiInclude = { ...NO_EXTRA };
+const analyzeHere = d => { const s = computeStats(d, include); return { stats: s.quiet ? s : Object.assign(s, dataExtras(d, s, include)), payload: null }; };
 // 优先放到后台线程算（见 analyze-worker.js）；浏览器不支持模块 Worker 或出错时，退回在页面里算
 let worker = null, workerBroken = false, jobSeq = 0;
 function analyze(d) {
@@ -18,7 +24,7 @@ function analyze(d) {
     const onMsg = ({ data: r }) => { if (r.id === id) done(r.error ? analyzeHere(d) : r); };
     const onErr = () => { workerBroken = true; done(analyzeHere(d)); };
     worker.addEventListener('message', onMsg); worker.addEventListener('error', onErr);
-    worker.postMessage({ id, archive: { instance: d.instance, me: d.me, statuses: d.statuses, accounts: d.accounts || {}, fetchedAt: d.fetchedAt } });
+    worker.postMessage({ id, opt: include, aiOpt: NO_EXTRA, archive: { instance: d.instance, me: d.me, statuses: d.statuses, accounts: d.accounts || {}, fetchedAt: d.fetchedAt } });
   });
 }
 let prepared = null; // 后台线程顺手算好的 AI 信号，进「让 AI 读一读」页时直接用
@@ -129,7 +135,7 @@ function reelPush(text, t) {
   $('#reel').insertAdjacentHTML('afterbegin', `<div class="reel-card"><div class="tx">${esc(text)}</div><div class="tm">${t.getFullYear()}.${mmdd(t)} ${hm(t)}</div></div>`);
   $('#reel').querySelectorAll('.reel-card:nth-child(n+6)').forEach(el => el.remove());
 }
-const showableText = s => !s.reblog && !s.spoiler_text && SHOWABLE.has(s.visibility) ? stripHtml(s.content).replace(/\s+/g, ' ') : '';
+const showableText = s => !s.reblog && canShow(s, include) ? stripHtml(s.content).replace(/\s+/g, ' ') : '';
 
 // ---------- 拉取 ----------
 let data, stats;
@@ -153,6 +159,7 @@ async function load(sess) {
   try {
     let fetched = 0, countdown = null;
     data = await fetchYear(sess, {
+      keepDirect: include.dm,
       // 实例限速（默认每 5 分钟 300 次请求）：显示倒计时，等它恢复后自动继续
       onWait(ms) {
         clearInterval(countdown);
@@ -201,10 +208,25 @@ async function load(sess) {
 // ---------- 本机存档 ----------
 let archive = null;
 async function persist() {
-  archive = { instance: data.instance, me: data.me, statuses: data.statuses, accounts: data.accounts || {}, fetchedAt: data.fetchedAt.toISOString(), ai: stats.ai || null };
+  archive = { instance: data.instance, me: data.me, includesDm: !!data.includesDm, statuses: data.statuses, accounts: data.accounts || {}, fetchedAt: data.fetchedAt.toISOString(), ai: stats.ai || null };
   return saveArchive(archive);
 }
+// ---------- 隐私选项 ----------
+const INC_BOXES = [['dm', '#incDm', '私信'], ['priv', '#incPriv', '仅关注者'], ['cw', '#incCw', 'CW']];
+function syncInclude() {
+  for (const [k, sel] of INC_BOXES) $(sel).checked = !!include[k];
+  const on = INC_BOXES.filter(([k]) => include[k]).map(([, , name]) => name);
+  $('#incSum').textContent = on.length ? `已包含：${on.join('、')}` : '默认只用公开嘟文';
+  $('#incHint').textContent = include.dm && archive && !archive.includesDm ? '已保存的数据里没有私信，点「重新拉取」才会加进来' : '';
+}
+for (const [k, sel] of INC_BOXES) $(sel).onchange = e => {
+  include[k] = e.target.checked;
+  try { localStorage.setItem(INC_KEY, JSON.stringify(include)); } catch {}
+  syncInclude();
+};
+
 function showLanding() {
+  syncInclude();
   const has = !!archive;
   $('#panel').classList.toggle('has-archive', has);
   $('#panel').classList.toggle('has-ai', !!archive?.ai);
@@ -251,13 +273,26 @@ $('#homeBtn').onclick = () => showLanding();
 // ---------- 交给 AI ----------
 let payload, prompt;
 
-function showConsent() {
-  payload = prepared || buildPayload(data, stats);
+function setPayload(p) {
+  payload = p;
   prompt = buildChatPrompt(payload);
   const wan = n => n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : fmt(n);
-  $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条公开、无 CW 的嘟文（约 ${wan(prompt.length)} 字）`;
-  // 文字很长时，提示用上下文更长的 AI
+  const kinds = ['公开', aiInclude.priv && '仅关注者', aiInclude.dm && '私信'].filter(Boolean).join('、');
+  $('#sizeNote').textContent = `${fmt(payload.toots.length)} 条${kinds}嘟文${aiInclude.cw ? '（含 CW）' : '（不含 CW）'}，约 ${wan(prompt.length)} 字`;
   $('#peekBox').textContent = prompt;
+}
+for (const [k, key] of [['Priv', 'priv'], ['Cw', 'cw'], ['Dm', 'dm']]) $(`#ai${k}`).onchange = e => {
+  aiInclude[key] = e.target.checked;
+  setPayload(buildPayload(data, stats, aiInclude));
+};
+function showConsent() {
+  aiInclude = { ...NO_EXTRA };
+  for (const k of ['Priv', 'Cw', 'Dm']) $(`#ai${k}`).checked = false;
+  // 私信只有在首页勾了、而且这份数据真的拉了私信时才能发
+  const dmAvailable = include.dm && data.statuses.some(s => s.visibility === 'direct');
+  $('#aiDm').disabled = !dmAvailable; $('#aiDmLabel').classList.toggle('off', !dmAvailable);
+  $('#aiDmLabel').title = dmAvailable ? '' : '需要在首页「隐私选项」勾选私信并重新拉取';
+  setPayload(prepared || buildPayload(data, stats, aiInclude));
   $('#peekBox').classList.remove('on');
   $('#replyBox').value = ''; $('#replyErr').classList.remove('on');
   show('consent');

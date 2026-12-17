@@ -4,7 +4,7 @@
 // 发送内容 = 信号 + 全部公开、无 CW 嘟文的全文（不抽样，抽样会丢掉洞见）。
 // 私信在拉取时已丢弃；仅关注者和带 CW 的嘟文正文永远不会发送。
 
-import { stripHtml, tokenize, SHOWABLE, topN, inc } from './stats.js';
+import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc } from './stats.js';
 
 const DAY = 86400_000;
 const MONTHS = 12;
@@ -18,10 +18,12 @@ const clip = (t, n) => { const a = [...t]; return a.length > n ? a.slice(0, n).j
 const round1 = x => Math.round(x * 10) / 10;
 const monthSeries = () => Array(MONTHS).fill(0);
 
-export function buildPayload({ me, statuses, fetchedAt }, stats) {
+// opt：AI 页勾选的「也发给 AI」——默认私信、仅关注者、带 CW 的正文都不发
+export function buildPayload({ me, statuses, fetchedAt }, stats, opt = NO_EXTRA) {
+  if (!opt.dm) statuses = statuses.filter(s => s.visibility !== 'direct');
   const at = s => new Date(s.created_at);
   const own = statuses.filter(s => !s.reblog);
-  const showable = own.filter(s => SHOWABLE.has(s.visibility) && !s.spoiler_text);
+  const showable = own.filter(s => canShow(s, opt));
   const textOf = new Map(showable.map(s => [s.id, stripHtml(s.content).replace(/\s+/g, ' ').trim()]));
   const quote = (s, n = 120) => s && textOf.get(s.id) ? clip(textOf.get(s.id), n) : undefined;
 
@@ -162,7 +164,7 @@ export function buildPayload({ me, statuses, fetchedAt }, stats) {
   const selfThreads = own.filter(s => s.in_reply_to_account_id === me.id).length;
 
   // 10. 被看见与自言自语
-  const originals = own.filter(s => !s.in_reply_to_id && SHOWABLE.has(s.visibility));
+  const originals = own.filter(s => !s.in_reply_to_id && visOk(s, opt));
   const silentOnes = originals.filter(s => !s.favourites_count && !s.reblogs_count && !s.replies_count).length;
   const topEngaged = [...showable].sort((a, b) => (b.favourites_count + b.reblogs_count) - (a.favourites_count + a.reblogs_count)).slice(0, 3);
   add('reception', {

@@ -158,8 +158,8 @@ export async function fetchAccounts({ instance, token }, ids) {
   return Object.fromEntries(list.filter(Boolean).map(a => [a.id, slimAccount(a)]));
 }
 
-// 拉取本人 2026 年的全部嘟文（含回复、转嘟）。私信在这里就丢弃，后续任何环节都看不到
-export async function fetchYear({ instance, token }, { onProgress, onWait, signal } = {}) {
+// 拉取本人 2026 年的全部嘟文（含回复、转嘟）。私信默认在这里就丢弃，后续任何环节都看不到；用户在首页勾了「私信」才保留
+export async function fetchYear({ instance, token }, { onProgress, onWait, signal, keepDirect = false } = {}) {
   const me = await request(instance, '/api/v1/accounts/verify_credentials', { token, signal });
   const statuses = [];
   let maxId = '';
@@ -172,11 +172,11 @@ export async function fetchYear({ instance, token }, { onProgress, onWait, signa
         if (st.pinned) continue; // 置顶嘟文可能排在最前面，不能据此判断翻到了年初
         reachedStart = true; break;
       }
-      if (st.visibility !== 'direct') statuses.push(slim(st));
+      if (keepDirect || st.visibility !== 'direct') statuses.push(slim(st));
     }
     maxId = page.at(-1).id;
     onProgress?.({ count: statuses.length, oldest: new Date(page.at(-1).created_at), page });
     if (reachedStart) break;
   }
-  return { instance, me: slimAccount(me), statuses, fetchedAt: new Date() };
+  return { instance, me: slimAccount(me), statuses, fetchedAt: new Date(), includesDm: keepDirect };
 }

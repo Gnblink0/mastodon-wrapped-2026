@@ -257,6 +257,21 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .c-sub{display:flex;justify-content:space-between;align-items:baseline;gap:2cqw;margin-top:1cqh;font-size:2.6cqw;color:var(--mute)}
 .c-sub .peek{font-size:2.9cqw;flex:none}
 .c-skip{margin-top:1.8cqh;font-size:3.2cqw;color:var(--mute);align-self:center}
+.inc-box{margin-top:.4cqh;font-size:3cqw;color:var(--mute)}
+.inc-box summary{cursor:pointer;list-style:none;font-weight:700;color:var(--brand-ink);font-size:3.1cqw}
+.inc-box summary::-webkit-details-marker{display:none}
+.inc-box summary::before{content:'＋ '}
+.inc-box[open] summary::before{content:'－ '}
+.inc-box summary span{font-weight:400;color:var(--mute);margin-left:1.6cqw}
+.inc-box .agree{margin-top:1cqh;align-items:flex-start;line-height:1.5}
+.inc-box .agree b{color:var(--ink)}
+.inc-box .agree input{margin-top:.3cqh}
+.inc-box .note:empty{display:none}
+.inc-box .note{margin-top:.8cqh;color:var(--brand-ink)}
+.ai-inc{display:flex;flex-wrap:wrap;align-items:center;gap:.6cqh 3.6cqw;margin-top:1.2cqh;font-size:3cqw;color:var(--mute)}
+.ai-inc label{display:flex;align-items:center;gap:1.2cqw;color:var(--ink);cursor:pointer}
+.ai-inc input{width:3.6cqw;height:3.6cqw;accent-color:var(--brand);margin:0}
+.ai-inc label.off{opacity:.4;cursor:not-allowed}
 /* 隐私须知 */
 #privacy{overflow-y:auto}
 /* 分享面板 */
@@ -415,8 +430,16 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
         <div class="err" id="landErr"></div>
         <button class="btn" id="loginBtn" style="margin-top:1cqh">登录毛象 →</button>
       </div>
+      <!-- 隐私选项：总结里要不要包含私信、仅关注者、带 CW 的嘟文（默认都不包含） -->
+      <details class="inc-box">
+        <summary>隐私选项<span id="incSum"></span></summary>
+        <label class="agree"><input type="checkbox" id="incDm"><span><b>私信</b>：拉取并参与统计（默认拉取时就丢弃）</span></label>
+        <label class="agree"><input type="checkbox" id="incPriv"><span><b>仅关注者</b>可见的嘟文：正文可以出现在卡片上（默认只计数）</span></label>
+        <label class="agree"><input type="checkbox" id="incCw"><span>带 <b>CW</b> 的嘟文：正文可以出现在卡片上（默认不展示）</span></label>
+        <p class="note" id="incHint"></p>
+      </details>
     </div>
-    <p class="note" style="text-align:center;margin-top:1.6cqh">只在你的浏览器里运行 · 不调用 AI 接口 · 不读私信 · <button type="button" class="privacy-link">隐私须知</button></p>
+    <p class="note" style="text-align:center;margin-top:1.6cqh">只在你的浏览器里运行 · 不调用 AI 接口 · 默认不读私信 · <button type="button" class="privacy-link">隐私须知</button></p>
   </section>
 
   <!-- 1b. 隐私与数据须知：登录前必须同意 -->
@@ -429,7 +452,8 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
     <ul class="pv">
       <li>登录时，你在自己的毛象实例上授权，只申请<b>只读</b>权限：不能发嘟、不能关注、不能修改任何东西。</li>
       <li>读取你的账号资料、你在 2026 年发的嘟文（含转嘟和回复），以及与你互动最多的几位账号的公开资料。</li>
-      <li><b>私信</b>在拉取时就被丢弃，不参与任何统计。<b>仅关注者</b>可见的嘟文只计数，正文不会出现在卡片上。带 <b>CW</b> 的嘟文默认不展示正文。</li>
+      <li>默认：<b>私信</b>在拉取时就被丢弃，不参与任何统计；<b>仅关注者</b>可见的嘟文只计数，正文不会出现在卡片上；带 <b>CW</b> 的嘟文不展示正文。</li>
+      <li>这三项都可以在首页的「隐私选项」里单独打开。</li>
     </ul>
 
     <div class="flab">存在哪里</div>
@@ -443,7 +467,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
     <ul class="pv">
       <li>本站<b>不调用任何 AI 接口</b>（API），也不需要 API Key。AI 点评要靠你在自己的 AI 对话里生成，再贴回来。</li>
       <li>不用 AI 也能看完整的数据版总结。</li>
-      <li>只会发送<b>公开、未加 CW</b> 的嘟文和统计数据。发送前可以点「看看内容」逐字检查。</li>
+      <li>默认只发送<b>公开、未加 CW</b> 的嘟文和统计数据。仅关注者、带 CW 的嘟文和私信，要在 AI 页单独勾选才会发送。发送前可以点「看看内容」逐字检查。</li>
       <li>内容由你自己复制、粘贴给你选择的 AI（如 Claude、ChatGPT、Gemini），适用该服务的隐私政策。这个网页本身不会把内容发给任何 AI。</li>
     </ul>
 
@@ -483,6 +507,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
     <div class="lab">最后一步 · 可选</div>
     <div class="title c-title">让 AI 读一读你的 2026</div>
     <p class="note c-note">用你自己的 AI 对话生成，本站不调用任何 AI 接口<br>只发送 <span id="sizeNote"></span> · <button class="peek" id="peekBtn">看看内容</button></p>
+    <div class="ai-inc"><span>也发给 AI：</span><label><input type="checkbox" id="aiPriv">仅关注者</label><label><input type="checkbox" id="aiCw">带 CW</label><label id="aiDmLabel"><input type="checkbox" id="aiDm">私信</label></div>
     <pre class="peek-box" id="peekBox"></pre>
 
     <div class="c-step"><b>①</b> 点一个 AI，内容自动复制好，粘贴发给它</div>

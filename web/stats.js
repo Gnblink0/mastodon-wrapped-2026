@@ -3,6 +3,11 @@
 
 const DAY = 86400_000;
 export const SHOWABLE = new Set(['public', 'unlisted']);
+// 哪些嘟文的正文能被展示 / 分析。默认只有公开和不公开、且没有 CW 的；用户可以分别勾选放宽：
+//   dm 私信（不勾时拉取阶段就丢弃）、priv 仅关注者可见、cw 带内容警告的
+export const NO_EXTRA = { dm: false, priv: false, cw: false };
+export const visOk = (s, opt = NO_EXTRA) => SHOWABLE.has(s.visibility) || (opt.priv && s.visibility === 'private') || (opt.dm && s.visibility === 'direct');
+export const canShow = (s, opt = NO_EXTRA) => visOk(s, opt) && (!s.spoiler_text || opt.cw);
 
 const STOPWORDS = new Set(('的 了 是 我 你 他 她 它 们 这 那 就 都 也 和 在 有 不 没 吗 吧 啊 呢 哦 嗯 呀 么 什么 怎么 一个 一下 一些 这个 那个 这样 那样 自己 我们 你们 他们 '
   + '还是 但是 因为 所以 如果 然后 就是 可以 没有 不是 还有 已经 现在 今天 时候 觉得 知道 真的 感觉 其实 可能 应该 一样 东西 为什么 '
@@ -84,7 +89,8 @@ function vsUsual(s, pool) {
   return { usual: Math.round(avg * 10) / 10, times: avg ? Math.round((s.favourites_count + s.reblogs_count) / avg) : 0 };
 }
 
-export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt = new Date() }) {
+export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt = new Date() }, opt = NO_EXTRA) {
+  if (!opt.dm) statuses = statuses.filter(s => s.visibility !== 'direct'); // 没勾私信：哪怕存档里有，也完全不参与
   // 本站用户的 acct 不带域名，统一补全成 @user@实例
   const fullAcct = acct => `@${acct.includes('@') ? acct : `${acct}@${instance}`}`;
   const total = statuses.length;
@@ -113,7 +119,7 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
   for (let i = 1; i < days.length; i++) { run = days[i] - days[i - 1] === DAY ? run + 1 : 1; streak = Math.max(streak, run); }
 
   // 可以展示正文的嘟文：公开 / 不公开，且没有 CW
-  const showable = own.filter(s => SHOWABLE.has(s.visibility) && !s.spoiler_text);
+  const showable = own.filter(s => canShow(s, opt));
   const asToot = s => ({
     text: stripHtml(s.content), time: new Date(s.created_at), url: s.url,
     fav: s.favourites_count, boost: s.reblogs_count, reply: s.replies_count,
@@ -147,7 +153,7 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
     const months = Array(12).fill(0);
     for (const s of list) months[new Date(s.created_at).getMonth()]++;
     const text = s => stripHtml(s.content).replace(/^(@\S+\s*)+/, '').replace(/\s+/g, ' ').trim();
-    const pick = list.filter(s => SHOWABLE.has(s.visibility) && !s.spoiler_text && [...text(s)].length >= 6)
+    const pick = list.filter(s => canShow(s, opt) && [...text(s)].length >= 6)
       .sort((a, b) => (b.favourites_count - a.favourites_count) || (Math.abs(40 - [...text(a)].length) - Math.abs(40 - [...text(b)].length)))[0];
     return { months, quote: pick && { text: text(pick), time: new Date(pick.created_at) } };
   };
@@ -167,9 +173,9 @@ export function computeStats({ instance, me, statuses, accounts = {}, fetchedAt 
   const [boostTopId, boostTopCount] = topN(boosted, 1)[0] || [];
 
   // 关键词、标签、emoji：只用公开 / 不公开的嘟文
-  const texts = own.filter(s => SHOWABLE.has(s.visibility)).map(s => stripHtml(s.content, { links: 'drop' }));
+  const texts = own.filter(s => visOk(s, opt)).map(s => stripHtml(s.content, { links: 'drop' }));
   const tags = new Map(), emoji = new Map();
-  for (const s of own) if (SHOWABLE.has(s.visibility)) for (const t of s.tags || []) inc(tags, t.name.toLowerCase());
+  for (const s of own) if (visOk(s, opt)) for (const t of s.tags || []) inc(tags, t.name.toLowerCase());
   for (const t of texts) for (const e of t.match(/\p{Extended_Pictographic}/gu) || []) inc(emoji, e);
 
   const peakHour = hours.indexOf(Math.max(...hours));

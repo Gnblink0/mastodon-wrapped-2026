@@ -1,7 +1,7 @@
 // 不用 AI 也有的「年度人格 / 年度关键词 / 口头禅 / 年度连载」：全部由规则从数据里算出来
 // 人格称号 = 节奏形容词 + 社交方式职业，各自挑数据里最突出的那一项（分数 = 指标 / 门槛，≥1 才算数）
 
-import { stripHtml, tokenize, SHOWABLE, topN, inc } from './stats.js';
+import { stripHtml, tokenize, canShow, visOk, NO_EXTRA, topN, inc } from './stats.js';
 
 const DAY = 86400_000;
 const at = s => new Date(s.created_at);
@@ -14,11 +14,14 @@ export const GENERIC = new Set(('今天 明天 昨天 现在 时候 感觉 觉�
   + '的话 比如 最后 经常 容易 而且 或者 还有 只是 只有 比较 特别 非常 完全 直接 本来 果然 居然 突然 终于 马上 刚刚 之前 之后 以后 以前 地方 样子 部分 一些 一点 有些 很多 好多 这样 那样 怎么样 起来 出来 下来 过来 回来 一起 每天 继续 估计 好像 似乎 大概 不过 毕竟 反正 甚至 原来 而已 罢了 是不是 有没有 能不能 要不要 记得 发现 无法 影响').split(' '));
 // 常见口头禅；另外也会自动找出「反复单独成句的短语」
 const TICS = '笑死 绷不住 好耶 救命 哈哈哈 呜呜 好家伙 离谱 无语 太好了 可爱 会谢 破防 麻了 摆烂 躺平 好累 好困 睡不着 算了 可恶 烦死 崩溃 焦虑 开心 不想上班 失眠 难过 想哭 累了 好想 草 牛 好吃 好饿 我真的 太难了 冲 嘿嘿 啊啊啊 呃 诶 确实 行吧 绝了 服了'.split(' ');
+// 语气词、感叹词：可以当口头禅，但不当年度关键词（「不想上班」「失眠」「可爱」这类有实际意思的词不在这里，照样能当年度关键词）
+const FILLER = new Set('笑死 绷不住 好耶 救命 哈哈哈 呜呜 好家伙 离谱 无语 太好了 会谢 麻了 草 牛 我真的 冲 嘿嘿 啊啊啊 呃 诶 确实 行吧 绝了 服了 算了 可恶'.split(' '));
 const PLAIN = new Set(['好的', '是的', '谢谢', '对不起', '嗯嗯', '好滴']); // 太客气的回复语，不算口头禅
 
-export function dataExtras({ me, statuses }, stats) {
+export function dataExtras({ me, statuses }, stats, opt = NO_EXTRA) {
+  if (!opt.dm) statuses = statuses.filter(s => s.visibility !== 'direct');
   const own = statuses.filter(s => !s.reblog);
-  const showable = own.filter(s => SHOWABLE.has(s.visibility) && !s.spoiler_text);
+  const showable = own.filter(s => canShow(s, opt));
   const textOf = new Map(showable.map(s => [s.id, stripHtml(s.content)]));
   const total = stats.total;
 
@@ -29,7 +32,7 @@ export function dataExtras({ me, statuses }, stats) {
     wordMonths.get(w)[at(s).getMonth()]++;
   }
   const activeMonths = Math.max(1, stats.months.filter(Boolean).length);
-  const yw = [...wordMonths].filter(([w]) => !GENERIC.has(w) && !TICS.some(t => w.includes(t)))
+  const yw = [...wordMonths].filter(([w]) => !GENERIC.has(w) && !FILLER.has(w))
     .map(([w, s]) => { const n = s.reduce((a, b) => a + b, 0), months = s.filter(Boolean).length; return { w, total: n, months, score: (months / activeMonths) ** 1.5 * Math.log(n + 1) }; })
     .filter(x => x.total >= 5).sort((a, b) => b.score - a.score)[0];
   let yearWord = null;
@@ -63,7 +66,7 @@ export function dataExtras({ me, statuses }, stats) {
 
   // ---------- 年度连载：反复用的话题标签 ----------
   const tagN = new Map(), tagM = new Map();
-  for (const s of own) if (SHOWABLE.has(s.visibility)) for (const t of s.tags || []) {
+  for (const s of own) if (visOk(s, opt)) for (const t of s.tags || []) {
     const k = t.name; inc(tagN, k.toLowerCase());
     if (!tagM.has(k.toLowerCase())) tagM.set(k.toLowerCase(), { name: k, months: new Set() });
     tagM.get(k.toLowerCase()).months.add(at(s).getMonth());
@@ -77,7 +80,7 @@ export function dataExtras({ me, statuses }, stats) {
   const repliesToOthers = stats.replies - selfReplies;
   const edited = own.filter(s => s.edited_at).length;
   const avgChars = Math.round(stats.chars / Math.max(1, stats.original + stats.replies));
-  const originals = own.filter(s => !s.in_reply_to_id && SHOWABLE.has(s.visibility));
+  const originals = own.filter(s => !s.in_reply_to_id && visOk(s, opt));
   const silentPct = pct(originals.filter(s => !s.favourites_count && !s.reblogs_count && !s.replies_count).length, originals.length);
   const perDay = new Map(); for (const s of statuses) inc(perDay, at(s).toDateString());
   const activeDays = perDay.size, busiest = Math.max(0, ...perDay.values());
