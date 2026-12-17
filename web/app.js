@@ -3,7 +3,7 @@ import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, SHOWABLE } from './stats.js';
 import { buildPayload } from './signals.js';
 import { buildChatPrompt, parseReply } from './ai.js';
-import { encodeSummary, decodeShareHash, lookupProfile, cardToBlob, SHARE_PREFIX } from './share.js';
+import { encodeSummary, decodeShareHash, lookupProfile, createShortLink, fetchShortLink, cardToBlob, SHARE_PREFIX } from './share.js';
 
 const $ = s => document.querySelector(s);
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -313,7 +313,7 @@ function buildCards(d) {
   if (d.quiet) return [
     { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="title" style="margin-top:4cqh;font-size:11cqw">嗨，${nameHtml(d.rawName || d.name, d.emojis, '。')}</div><div class="body" style="margin-top:2cqh">今年的总结，有点短。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>数据截至 ${asOf}</div></div>` },
     { cls: 'white', h: `<div class="lab">全年嘟文</div><div class="row-b" style="margin-top:3cqh"><span class="hero acc">${d.total}</span><span class="unit">条</span></div><div class="quip">今年你发了 ${d.total} 条嘟文。</div>` },
-    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="verdict" style="font-size:13cqw">2027 年<br>时间线见。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>#毛象年度总结</div></div>` },
+    { cls: 'brand', h: `<div class="lab">MASTODON · 2026</div><div class="verdict" style="font-size:13cqw">2027 年<br>时间线见。</div><div class="endrow"><div class="note">${esc(d.acct)}<br>#2026毛象年度总结</div></div>` },
   ];
 
   const ai = d.ai || {}, cap = (k, fallback) => ai.captions?.[k] ? esc(ai.captions[k]) : fallback;
@@ -459,12 +459,18 @@ $('#story').addEventListener('touchend', e => {
 document.onkeydown = e => { if (!$('#story').classList.contains('on')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
 
 // ---------- 分享 ----------
-const siteUrl = () => location.origin + location.pathname;
+const siteUrl = () => location.origin + '/';
 let shareLink = '';
-const shareLinkFor = async withCard => withCard ? siteUrl() + SHARE_PREFIX + await encodeSummary(summaryOf(stats)) : siteUrl();
+// 默认生成短链接 /s/<id>；服务不可用时退回把数据放在 # 后面的长链接
+async function shareLinkFor(withCard) {
+  if (!withCard) return siteUrl();
+  const code = await encodeSummary(summaryOf(stats));
+  try { return `${siteUrl()}s/${await createShortLink(code)}`; }
+  catch (e) { console.warn(e); return siteUrl() + SHARE_PREFIX + code; }
+}
 function defaultShareText(v, link) {
   const who = v.p ? `「${v.p}」` : `一只${v.pf}`;
-  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n#毛象年度总结`;
+  return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n#2026毛象年度总结`;
 }
 const closeShare = () => $('#shareSheet').classList.remove('on');
 $('#shareBtn').onclick = async () => {
@@ -548,7 +554,12 @@ async function boot() {
   catch (e) { showLanding(); landErr(e.message); }
 }
 // 带分享码打开时先展示别人的汇总卡；点「倒带我的 2026」再进入正常流程
+const shortId = location.pathname.match(/^\/s\/([\w-]{7})\/?$/)?.[1];
 const sharedCode = /^#[rs]=/.test(location.hash) && location.hash;
 $('#sharedGo').onclick = () => { history.replaceState(null, '', siteUrl()); boot(); };
-if (!sharedCode) boot();
-else showShared(sharedCode).then(ok => { if (!ok) { history.replaceState(null, '', siteUrl()); boot(); } });
+const notFound = msg => { history.replaceState(null, '', siteUrl()); boot(); if (msg) toast(msg, 4000); };
+if (shortId) fetchShortLink(shortId).catch(() => null)
+  .then(code => code ? showShared(SHARE_PREFIX + code) : false)
+  .then(ok => { if (!ok) notFound('这个分享链接找不到了，可能已经过期'); });
+else if (sharedCode) showShared(sharedCode).then(ok => { if (!ok) notFound(); });
+else boot();

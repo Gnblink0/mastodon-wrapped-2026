@@ -417,7 +417,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
   <section class="screen white" id="privacy">
     <div class="lab">登录前请读一读</div>
     <div class="title" style="margin-top:2cqh">隐私与数据须知</div>
-    <p class="body" style="margin-top:1.4cqh">这是一个纯前端网页，没有我们自己的服务器。你的嘟文只在你的浏览器里被读取和计算，我们收不到，也看不到。</p>
+    <p class="body" style="margin-top:1.4cqh">你的嘟文只在你的浏览器里被读取和计算，从不经过我们的服务器，我们收不到，也看不到。唯一会存到服务器的，是你主动分享时汇总卡上的几项数据（见下方「分享」）。</p>
 
     <div class="flab">读取什么</div>
     <ul class="pv">
@@ -449,8 +449,8 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 
     <div class="flab">分享</div>
     <ul class="pv">
-      <li>分享链接只包含：账号、统计数字、AI 给的称号、关键词和结束语。不含任何嘟文。别人打开时，头像和昵称从你实例的公开资料里读取。</li>
-      <li>这些数据放在链接 # 号后面，浏览器不会把这部分发给任何服务器，包括托管网页的 Vercel。</li>
+      <li>只有你点「分享」时，汇总卡上的几项数据（账号、统计数字、AI 给的称号、关键词和结束语）会存到我们的服务器，用来生成短链接，约一年后自动删除。不含任何嘟文。</li>
+      <li>别人打开短链接时，头像和昵称从你实例的公开资料里读取。不勾选「链接里附上我的汇总卡」，就只分享网站地址，什么都不存。</li>
       <li>存图在你的浏览器里完成，会从 jsDelivr 加载截图组件。</li>
     </ul>
 
@@ -522,12 +522,12 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
   <section class="screen" id="shared">
     <div class="shared-card" id="sharedCard"></div>
     <button class="btn" id="sharedGo">倒带我的 2026 →</button>
-    <p class="note" style="text-align:center;margin-top:1.2cqh">只读你的公开数据 · 不经过我们的服务器 · 不调用 AI 接口</p>
+    <p class="note" style="text-align:center;margin-top:1.2cqh">只在你的浏览器里运行 · 嘟文不上传 · 不调用 AI 接口</p>
   </section>
 
   <div class="toast" id="toast"></div>
 </div>
 
-<script type="module" src="./app.js"></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -47,6 +47,21 @@ export async function decodeShareHash(hash) {
   return clean({ a: typeof a === 'string' ? a : '', p, pf, w, t, c, l, h, m, s, cl });
 }
 
+// 短链接：把 #r= 的那段数据交给 /api/share 存起来，换回 7 位 id；打开 /s/<id> 时再取回来
+export async function createShortLink(code) {
+  const res = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }), signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`short link ${res.status}`);
+  const { id } = await res.json();
+  if (!/^[\w-]{7}$/.test(id || '')) throw new Error('bad id');
+  return id;
+}
+export async function fetchShortLink(id) {
+  const res = await fetch(`/api/share?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return null;
+  const { code } = await res.json();
+  return typeof code === 'string' ? code : null;
+}
+
 // 打开分享链接时，去对方实例的公开接口查头像、昵称和自定义表情（不需要登录；查不到就用首字母）
 export async function lookupProfile(acct) {
   const m = ACCT.exec(acct || '');
@@ -76,7 +91,7 @@ async function fontCssFor(text) {
 
 export async function cardToBlob(card) {
   const { domToBlob } = await import(SHOT_URL);
-  const wm = Object.assign(document.createElement('div'), { className: 'wm', textContent: `${location.host} · #毛象年度总结` });
+  const wm = Object.assign(document.createElement('div'), { className: 'wm', textContent: `${location.host} · #2026毛象年度总结` });
   card.append(wm); // 图片底部带上网址，截完就移除
   card.classList.add('shooting'); // 存图时隐藏分享按钮等界面元素
   // 按钮隐藏后空间够了，截图期间先取消缩放，图片按原尺寸排版
