@@ -282,7 +282,7 @@ function summaryOf(d) {
 }
 function profileCard(v) {
   const field = (k, val, ok) => `<div class="pf-field${ok ? ' ok' : ''}"><span>${k}</span><b>${val}</b></div>`;
-  return `
+  return `<div class="sum-fit">
     <div class="profile">
       <div class="pf-banner"><span>2026</span></div>
       <div class="pf-body">
@@ -303,7 +303,7 @@ function profileCard(v) {
       </div>
     </div>
     ${v.cl ? `<div class="pf-pinned">${toot({ name: v.n, acct: v.a, avatar: v.av }, { pinned: true, text: v.cl, time: '2026.12.31' })}</div>` : ''}
-    <div class="note sum-foot">#毛象年度总结</div>`;
+    </div>`;
 }
 
 function buildCards(d) {
@@ -419,7 +419,9 @@ function buildCards(d) {
     ${ai.persona.reasons?.length ? `<div class="lab" style="margin-top:3cqh">鉴定依据</div><div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
 
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
-  list.push({ h: profileCard(summaryOf(d)) });
+  // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）
+  list.push({ h: profileCard(summaryOf(d)) + `
+    <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div></div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
@@ -437,6 +439,8 @@ function renderStory() {
   $('#cards').innerHTML = cards.map((c, i) => `<div class="card ${c.cls || ''} ${i === idx ? 'on' : ''}">${c.h}</div>`).join('');
   $('#prog').innerHTML = cards.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'cur' : ''}"></i>`).join('');
   $('#story').className = 'screen on ' + (c.cls || ''); // 控件跟随当前卡片配色
+  fitSummary();
+  $('#cards .card.on [data-share]')?.addEventListener('click', () => $('#shareBtn').click());
 }
 // 不自动播放：点左右两侧、左右滑动或方向键翻页
 function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) return; idx = ni; renderStory(); }
@@ -512,15 +516,18 @@ async function showShared(code) {
   catch (e) { console.error(e); return false; }
 }
 // 一屏放下：内容超出时把整张卡等比缩小（称号、结束语长短不一，屏幕也有矮有高）
-function fitShared() {
-  const scr = $('#shared'), box = $('#sharedCard');
-  if (!scr.classList.contains('on')) return;
+function fitBox(container, box) {
+  if (!container || !box) return;
   box.style.zoom = 1;
-  const over = scr.scrollHeight - scr.clientHeight;
+  const over = container.scrollHeight - container.clientHeight;
   if (over > 0) box.style.zoom = Math.max(0.6, 1 - over / box.offsetHeight).toFixed(3);
 }
-addEventListener('resize', fitShared);
-document.fonts?.ready.then(fitShared);
+function fitShared() { if ($('#shared').classList.contains('on')) fitBox($('#shared'), $('#sharedCard')); }
+// 汇总页内容最多（长昵称、置顶嘟文、分享按钮），放不下时同样等比缩小
+function fitSummary() { const c = $('#cards .card.on'); if (c?.querySelector('.sum-fit')) fitBox(c, c.querySelector('.sum-fit')); }
+const refit = () => { fitShared(); fitSummary(); };
+addEventListener('resize', refit);
+document.fonts?.ready.then(refit);
 
 // ---------- 启动：只有从授权页回来时才自动拉取；刷新则停在落地页 ----------
 const prev = getSession();

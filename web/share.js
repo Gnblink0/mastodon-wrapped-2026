@@ -47,8 +47,12 @@ export async function cardToBlob(card) {
   const { domToBlob } = await import(SHOT_URL);
   const wm = Object.assign(document.createElement('div'), { className: 'wm', textContent: `${location.host} · #毛象年度总结` });
   card.append(wm); // 图片底部带上网址，截完就移除
+  card.classList.add('shooting'); // 存图时隐藏分享按钮等界面元素
+  // 按钮隐藏后空间够了，截图期间先取消缩放，图片按原尺寸排版
+  const zoomed = [...card.querySelectorAll('[style*="zoom"]')].map(el => [el, el.style.zoom]);
+  zoomed.forEach(([el]) => { el.style.zoom = ''; });
   try {
     const font = { cssText: await fontCssFor(card.textContent + '✓·→') };
     return await domToBlob(card, { scale: 1080 / card.offsetWidth, type: 'image/png', font, timeout: 15000 });
-  } finally { wm.remove(); }
+  } finally { wm.remove(); card.classList.remove('shooting'); zoomed.forEach(([el, z]) => { el.style.zoom = z; }); }
 }
