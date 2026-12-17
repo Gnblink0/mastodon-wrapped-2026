@@ -23,7 +23,7 @@ function valid(code) {
   try {
     const raw = Buffer.from(code.replace(/^\./, ''), 'base64url');
     const arr = JSON.parse((code.startsWith('.') ? raw : inflateRawSync(raw, { maxOutputLength: 4096 })).toString('utf8'));
-    return Array.isArray(arr) && arr.length === 11 && (arr[0] === '' || /^[\w.-]{1,64}@[a-z0-9.-]+$/i.test(arr[0])) // 空 = 隐去身份
+    return Array.isArray(arr) && (arr.length === 11 || (arr.length === 12 && typeof arr[11] === 'string' && arr[11].length <= 120)) && (arr[0] === '' || /^[\w.-]{1,64}@[a-z0-9.-]+$/i.test(arr[0])) // 空 = 隐去身份
       && [1, 2, 3, 10].every(i => typeof arr[i] === 'string' && arr[i].length <= 80)
       && [4, 5, 6, 7, 8, 9].every(i => Number.isFinite(arr[i]));
   } catch { return false; }

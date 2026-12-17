@@ -337,7 +337,7 @@ $('#useReply').onclick = () => {
 
 // ---------- 故事卡 ----------
 let idx = 0, cards = [];
-function startStory() { idx = 0; show('story'); renderStory(); }
+function startStory() { idx = 0; shot = null; show('story'); renderStory(); }
 
 function monthBars(series, { highlight, height } = {}) {
   const vals = series.map(v => v ?? 0), max = Math.max(...vals), min = Math.min(...vals.filter(Boolean), max);
@@ -353,7 +353,7 @@ function summaryOf(d) {
   const ai = d.ai || {};
   // 昵称里用到的自定义表情最多带 4 个，免得链接太长
   const raw = d.rawName || d.name, e = (d.emojis || []).filter(x => raw.includes(`:${x.shortcode}:`)).slice(0, 4).map(x => [x.shortcode, x.url || x.static_url]);
-  return { n: shortName(d.name), nr: raw, e, a: d.acct, av: d.avatar || '', p: ai.persona?.title || d.dataPersona?.title || '', pf: d.persona || '', w: ai.theme?.word || '',
+  return { n: shortName(d.name), nr: raw, e, a: d.acct, av: d.avatar || '', p: ai.persona?.title || d.dataPersona?.title || '', pl: ai.persona?.line || d.dataPersona?.line || '', pf: d.persona || '', w: ai.theme?.word || d.yearWord?.word || '',
     t: d.total, c: d.chars, l: d.likes, h: d.peakHour, m: d.peakMonth, s: d.streak, cl: ai.closing || '' };
 }
 function profileCard(v) {
@@ -365,7 +365,9 @@ function profileCard(v) {
         ${avatarHtml({ name: v.n, avatar: v.av }, 'fav pf-av')}
         <div class="pf-name">${nameHtml(v.nr || v.n, (v.e || []).map(([shortcode, url]) => ({ shortcode, url })))}</div>
         <div class="pf-acct">${esc(v.a)}</div>
-        <div class="pf-bio">${v.p ? `今年的我是「${esc(v.p)}」` : `今年的我是一只${esc(v.pf)}`}${v.w ? `，关键词：${esc(v.w)}` : ''}。</div>
+        ${v.p ? `<div class="pf-badge">${esc(v.p)}</div>` : ''}
+        <div class="pf-bio">${v.pl ? esc(v.pl) : v.p ? `今年的我是「${esc(v.p)}」。` : `今年的我是一只${esc(v.pf)}。`}</div>
+        ${v.w ? `<div class="pf-tag"><span>#${esc(v.w)}</span><small>年度关键词</small></div>` : ''}
         <div class="pf-counts">
           <span><b class="num">${fmt(v.t)}</b>嘟文</span>
           <span><b class="num">${wan(v.c)}</b>字</span>
@@ -572,13 +574,14 @@ function defaultShareText(v, link) {
 const closeShare = () => { $('#shareSheet').classList.remove('on'); $('#cards').classList.remove('anon'); };
 $('#shareBtn').onclick = async () => {
   $('#cards').classList.toggle('anon', $('#shareAnon').checked); // 面板后面的卡片也预览成色块
+  $('#shareSheet').classList.add('on');
+  previewShot();
   shareLink = await shareLinkFor($('#shareCard').checked);
   $('#shareText').value = defaultShareText(summaryOf(stats), shareLink);
-  $('#shareSheet').classList.add('on');
 };
 $('#shareBg').onclick = $('#shareClose').onclick = closeShare;
 // 切换是否附带汇总卡 / 隐去身份：只替换文字里的链接，保留用户改过的其他文字
-$('#shareAnon').onchange = () => { $('#cards').classList.toggle('anon', $('#shareAnon').checked); $('#shareCard').onchange(); };
+$('#shareAnon').onchange = () => { $('#cards').classList.toggle('anon', $('#shareAnon').checked); previewShot(); $('#shareCard').onchange(); };
 $('#shareCard').onchange = async () => {
   const next = await shareLinkFor($('#shareCard').checked);
   const t = $('#shareText').value;
@@ -588,21 +591,33 @@ $('#shareCard').onchange = async () => {
 $('#shareCopy').onclick = async () => toast(await copyText($('#shareText').value) ? '已复制，去粘贴吧' : '复制失败，请手动选中文字复制');
 $('#shareMasto').onclick = () => window.open(`https://${data.instance}/share?text=${encodeURIComponent($('#shareText').value)}`, '_blank', 'noopener');
 
-let shotBusy = false;
+// 分享图：打开面板（或切换「隐去身份」）时就生成并显示，保存 / 系统分享直接用这张
+let shot = null; // { key, file, url }
+const shotKey = () => `${idx}|${$('#shareAnon').checked}`;
 async function currentCardFile() {
+  const key = shotKey();
+  if (shot?.key === key) return shot.file;
   const blob = await cardToBlob($('#cards .card.on'), { anon: $('#shareAnon').checked });
-  return new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
+  const file = new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
+  if (shot) URL.revokeObjectURL(shot.url);
+  shot = { key, file, url: URL.createObjectURL(file) };
+  return file;
+}
+let shotJob = null;
+async function previewShot() {
+  const box = $('#shotBox'), key = shotKey();
+  if (shot?.key === key) { $('#shotImg').src = shot.url; box.classList.add('ready'); return; }
+  box.classList.remove('ready'); $('#shotWait').textContent = '正在生成图片…';
+  const job = shotJob = currentCardFile();
+  try { await job; if (shotJob === job && shot?.key === key) { $('#shotImg').src = shot.url; box.classList.add('ready'); } }
+  catch (e) { console.error(e); if (shotJob === job) $('#shotWait').textContent = '图片生成失败，可以直接截屏'; }
 }
 $('#shareImg').onclick = async () => {
-  if (shotBusy) return; shotBusy = true;
-  toast('正在生成图片…', 8000);
   try {
     const file = await currentCardFile();
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast('图片已保存');
+    const a = Object.assign(document.createElement('a'), { href: shot.url, download: file.name });
+    a.click(); toast('图片已保存');
   } catch (e) { console.error(e); toast('图片生成失败，可以直接截屏'); }
-  finally { shotBusy = false; }
 };
 // 手机上调起系统分享：能带图就带图，否则只分享文字和链接
 $('#shareNative').onclick = async () => {

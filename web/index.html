@@ -294,7 +294,17 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .sheet.on{display:flex}
 .sheet-bg{position:absolute;inset:0;background:rgba(24,23,29,.42)}
 .sheet-body{position:relative;--fg:var(--ink);--sub:var(--mute);--rule:var(--line);background:#fff;color:var(--ink);border-radius:4cqw 4cqw 0 0;padding:3cqh 6cqw 2.4cqh;display:flex;flex-direction:column;gap:1.4cqh;animation:rise .25s cubic-bezier(.2,.7,.2,1)}
-.sheet-body textarea{height:17cqh;border:0;border-radius:2cqw;background:#f4f4f6;padding:1.4cqh 3cqw;font:inherit;font-size:3.3cqw;line-height:1.6;resize:none;outline:0;color:var(--ink)}
+.sheet-body{max-height:96%;overflow-y:auto}
+.sheet-body>*{flex-shrink:0}
+.sheet-body textarea{height:11cqh;border:0;border-radius:2cqw;background:#f4f4f6;padding:1.4cqh 3cqw;font:inherit;font-size:3.3cqw;line-height:1.6;resize:none;outline:0;color:var(--ink)}
+.share-img{display:flex;gap:4cqw;align-items:stretch}
+.shot{position:relative;flex:none;width:30cqw;aspect-ratio:9/16;border-radius:2cqw;overflow:hidden;background:#f1f0f5;box-shadow:0 0 0 1px var(--line),0 8px 20px rgba(28,25,56,.12);display:grid;place-items:center}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s}
+.shot.ready img{opacity:1}
+.shot span{font-size:2.6cqw;color:var(--mute);text-align:center;padding:0 2cqw}
+.shot.ready span{display:none}
+.shot-acts{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.2cqh}
+.shot-acts .btn{height:6cqh;font-size:3.4cqw;letter-spacing:.02em}
 .share-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2cqh 2.4cqw}
 .share-grid .btn{height:6cqh;font-size:3.4cqw;letter-spacing:.02em}
 .sheet-x{font-size:3.3cqw;color:var(--mute);padding:.6cqh 0}
@@ -421,6 +431,11 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 .deco img.emo{height:1.4em;vertical-align:-.3em}
 .pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
+.pf-badge{display:inline-block;margin-top:1cqh;padding:.4cqh 2.2cqw;border-radius:1.2cqw;background:var(--brand-soft);color:var(--brand-ink);font-size:3cqw;font-weight:700;box-shadow:inset 0 0 0 1px rgba(99,100,255,.25)}
+/* 年度关键词：做成毛象主页上的「精选标签」 */
+.pf-tag{display:flex;align-items:baseline;gap:2cqw;margin-top:1.4cqh}
+.pf-tag span{font-weight:900;font-size:4.4cqw;color:var(--brand-ink)}
+.pf-tag small{font-size:2.6cqw;color:var(--mute)}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
 /* 存图时字宽会比屏幕上略宽，数字和单位、词和次数一律不拆行，否则图片里会错位 */
 .num,.pf-counts span,.top-count,.total-n span,.axis span,.stamp small,.endrow .note{white-space:nowrap}
@@ -561,7 +576,6 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 .deco img.emo{height:1.4em;vertical-align:-.3em}
 .pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
-.pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
 /* 存图时字宽会比屏幕上略宽，数字和单位、词和次数一律不拆行，否则图片里会错位 */
 .num,.pf-counts span,.top-count,.total-n span,.axis span,.stamp small,.endrow .note{white-space:nowrap}
 /* 存图时：社交圈列表不滚动，只放前 3 名；翻页提示不进图片 */
@@ -717,14 +731,21 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
       <div class="sheet-bg" id="shareBg"></div>
       <div class="sheet-body">
         <div class="flab">分享你的 2026</div>
+        <!-- 打开面板就生成这一页的分享图并直接显示；手机上可以长按图片保存 -->
+        <div class="share-img">
+          <div class="shot" id="shotBox"><img id="shotImg" alt="分享图预览"><span id="shotWait">正在生成图片…</span></div>
+          <div class="shot-acts">
+            <button class="btn" id="shareImg">保存图片</button>
+            <button class="btn line" id="shareNative">更多分享方式</button>
+            <p class="note">手机上也可以长按图片保存</p>
+          </div>
+        </div>
         <textarea id="shareText" spellcheck="false"></textarea>
         <label class="agree"><input type="checkbox" id="shareCard" checked><span>链接里附上我的汇总卡（只有统计数字，不含嘟文）</span></label>
         <label class="agree"><input type="checkbox" id="shareAnon"><span>隐去身份：图片和链接里的昵称、账号、头像都换成色块</span></label>
         <div class="share-grid">
           <button class="btn" id="shareMasto">发到毛象</button>
           <button class="btn line" id="shareCopy">复制文字和链接</button>
-          <button class="btn line" id="shareImg">把这一页存成图片</button>
-          <button class="btn line" id="shareNative">更多分享方式</button>
         </div>
         <p class="note">「发到毛象」会打开你实例的发嘟页，文字已填好；想配图，先存图再在发嘟页添加。</p>
         <button class="sheet-x" id="shareClose">关闭</button>

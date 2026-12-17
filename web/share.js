@@ -13,7 +13,7 @@ const fromB64url = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 export async function encodeSummary(v) {
-  const arr = [v.a.replace(/^@/, ''), v.p, v.p ? '' : v.pf, v.w, v.t, v.c, v.l, v.h, v.m, v.s, v.cl];
+  const arr = [v.a.replace(/^@/, ''), v.p, v.p ? '' : v.pf, v.w, v.t, v.c, v.l, v.h, v.m, v.s, v.cl, v.pl || ''];
   const raw = new TextEncoder().encode(JSON.stringify(arr));
   const packed = await pipe(raw, new CompressionStream('deflate-raw'));
   // 内容很短时压缩反而更长；不压缩的用「.」开头区分（「.」不在 base64url 字符集里）
@@ -31,7 +31,7 @@ function clean(o) {
     n: str(o.n, 30) || (a && a.split('@')[1]), nr: str(o.nr, 60), a,
     e: (Array.isArray(o.e) ? o.e : []).slice(0, 10).filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && HTTPS.test(x[1])).map(([c, u]) => [c, str(u, 300)]),
     av: HTTPS.test(o.av) ? str(o.av, 500) : '',
-    p: str(o.p, 20), pf: str(o.pf, 12), w: str(o.w, 8),
+    p: str(o.p, 20), pl: str(o.pl, 120), pf: str(o.pf, 12), w: str(o.w, 8),
     t: num(o.t), c: num(o.c), l: num(o.l), h: num(o.h, 23), m: Math.max(1, num(o.m, 12)), s: num(o.s, 366), cl: str(o.cl, 60),
   };
 }
@@ -43,8 +43,8 @@ export async function decodeShareHash(hash) {
   const o = JSON.parse(new TextDecoder().decode(bytes));
   if (legacy) return clean(o);
   if (!Array.isArray(o)) throw new Error('bad share link');
-  const [a, p, pf, w, t, c, l, h, m, s, cl] = o;
-  return clean({ a: typeof a === 'string' ? a : '', p, pf, w, t, c, l, h, m, s, cl });
+  const [a, p, pf, w, t, c, l, h, m, s, cl, pl] = o; // 第 12 项（人格描述）是后来加的，旧链接没有
+  return clean({ a: typeof a === 'string' ? a : '', p, pf, w, t, c, l, h, m, s, cl, pl });
 }
 
 // 短链接：把 #r= 的那段数据交给 /api/share 存起来，换回 7 位 id；打开 /s/<id> 时再取回来
@@ -89,6 +89,17 @@ async function fontCssFor(text) {
     .join('\n');
 }
 
+// 跨域图片（头像、自定义表情）经本站 /api/img 中转再嵌进图片；中转失败时交回截图库自己处理（会显示首字母）
+async function viaRelay(url) {
+  if (!/^https:\/\//.test(url) || url.startsWith(location.origin) || /fonts\.gstatic\.com|cdn\.jsdelivr\.net/.test(url)) return false;
+  try {
+    const res = await fetch(`/api/img?u=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(false); f.readAsDataURL(blob); });
+  } catch { return false; }
+}
+
 export async function cardToBlob(card, { anon = false } = {}) {
   const { domToBlob } = await import(SHOT_URL);
   const wm = Object.assign(document.createElement('div'), { className: 'wm', textContent: `${location.host} · #2026毛象年度总结` });
@@ -100,6 +111,6 @@ export async function cardToBlob(card, { anon = false } = {}) {
   zoomed.forEach(([el]) => { el.style.zoom = ''; });
   try {
     const font = { cssText: await fontCssFor(card.textContent + '✓·→') };
-    return await domToBlob(card, { scale: 1080 / card.offsetWidth, type: 'image/png', font, timeout: 15000 });
+    return await domToBlob(card, { scale: 1080 / card.offsetWidth, type: 'image/png', font, timeout: 15000, fetchFn: viaRelay });
   } finally { wm.remove(); card.classList.remove('shooting'); if (anon) card.classList.remove('anon'); zoomed.forEach(([el, z]) => { el.style.zoom = z; }); }
 }
