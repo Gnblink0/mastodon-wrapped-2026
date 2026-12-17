@@ -26,8 +26,10 @@ const toast = (m, ms = 3200) => { const t = $('#toast'); t.textContent = m; t.cl
 // 头像加载失败时露出下面的首字母
 const avatarHtml = (p, cls = 'av') => `<div class="${cls}">${esc([...p.name][0] || '?')}${p.avatar ? `<img src="${esc(p.avatar)}" alt="" onerror="this.remove()">` : ''}</div>`;
 
+// 图钉图标（Material Symbols「push_pin」，Apache 2.0）
+const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 function toot(p, t, style = '') {
-  return `<div class="toot" style="${style}">${t.boostBy ? `<div class="bst">↻ ${esc(t.boostBy)} 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 ${esc(t.replyTo)}</div>` : ''}`
+  return `<div class="toot" style="${style}">${t.pinned ? `<div class="bst pin">${PIN_ICON}置顶嘟文</div>` : ''}${t.boostBy ? `<div class="bst">↻ ${esc(t.boostBy)} 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 ${esc(t.replyTo)}</div>` : ''}`
     + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${esc(p.name)}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
     + (t.cw ? `<div class="cw"><span>${esc(t.cw)}</span><button>展开</button></div>` : `<div class="tx">${t.html ?? esc(t.text).replace(/\n+/g, '<br>')}</div>`)
     + (t.alt ? '<div class="img"><b>ALT</b></div>' : '')
@@ -285,7 +287,8 @@ function profileCard(v) {
         </div>
       </div>
     </div>
-    <div class="note sum-foot">${v.cl ? `${esc(v.cl)} · ` : ''}#毛象年度总结</div>`;
+    ${v.cl ? `<div class="pf-pinned">${toot({ name: v.n, acct: v.a, avatar: v.av }, { pinned: true, text: v.cl, time: '2026.12.31' })}</div>` : ''}
+    <div class="note sum-foot">#毛象年度总结</div>`;
 }
 
 function buildCards(d) {

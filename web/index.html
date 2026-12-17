@@ -334,25 +334,31 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .chips>span.hit{background:var(--brand);color:#fff;box-shadow:0 4px 12px rgba(99,100,255,.25)}
 .chips span.hit .num{color:rgba(255,255,255,.8)}
 /* 年度档案：毛象个人主页 */
-.profile{background:#fff;border-radius:3.4cqw;overflow:hidden;box-shadow:0 1px 0 var(--line),0 14px 34px rgba(28,25,56,.10)}
-.pf-banner{height:15cqh;background:linear-gradient(135deg,#6364ff,#9a8cff 60%,#c9b8ff);position:relative;overflow:hidden}
+.profile{flex-shrink:0;background:#fff;border-radius:3.4cqw;overflow:hidden;box-shadow:0 1px 0 var(--line),0 14px 34px rgba(28,25,56,.10)}
+.pf-banner{height:11cqh;background:linear-gradient(135deg,#6364ff,#9a8cff 60%,#c9b8ff);position:relative;overflow:hidden}
 .pf-banner span{position:absolute;right:3cqw;bottom:-3.4cqw;font-family:var(--num);font-weight:700;font-size:24cqw;line-height:1;color:rgba(255,255,255,.22);letter-spacing:-.04em}
-.pf-body{padding:0 5cqw 3cqh}
-.pf-av{width:19cqw;height:19cqw;font-size:7cqw;margin-top:-9.5cqw;border:1cqw solid #fff;border-radius:22%;box-sizing:content-box}
-.pf-name{font-size:6.4cqw;font-weight:900;margin-top:1.2cqh}
+.pf-body{padding:0 5cqw 2.4cqh}
+.pf-av{width:16cqw;height:16cqw;font-size:6cqw;margin-top:-8cqw;border:1cqw solid #fff;border-radius:22%;box-sizing:content-box}
+.pf-name{font-size:6cqw;font-weight:900;margin-top:.8cqh}
 .pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
-.pf-bio{font-size:3.8cqw;line-height:1.7;margin-top:1.6cqh}
-.pf-counts{display:flex;gap:5cqw;margin-top:1.8cqh;font-size:3.3cqw;color:var(--mute)}
+.pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
+.pf-counts{display:flex;gap:5cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
 .pf-counts b{color:var(--ink);font-size:4.6cqw;margin-right:1cqw}
 .pf-counts b small{font-family:var(--sans);font-size:3cqw}
-.pf-fields{margin-top:2.2cqh;border:1px solid var(--line);border-radius:2cqw;overflow:hidden}
+.pf-fields{margin-top:1.8cqh;border:1px solid var(--line);border-radius:2cqw;overflow:hidden}
 .pf-field{display:grid;grid-template-columns:30cqw 1fr;font-size:3.4cqw}
 .pf-field+.pf-field{border-top:1px solid var(--line)}
-.pf-field span{background:#f6f5fb;color:var(--mute);padding:1.3cqh 3cqw;font-size:2.9cqw;font-weight:700;letter-spacing:.04em}
-.pf-field b{padding:1.3cqh 3cqw;font-weight:700}
+.pf-field span{background:#f6f5fb;color:var(--mute);padding:1cqh 3cqw;font-size:2.9cqw;font-weight:700;letter-spacing:.04em}
+.pf-field b{padding:1cqh 3cqw;font-weight:700}
 .pf-field.ok b{color:#1f8a5b;background:rgba(31,138,91,.07)}
 .pf-field.ok b::before{content:'✓ ';font-weight:900}
 .sum-foot{margin-top:2cqh;text-align:center}
+/* 结束语做成「置顶嘟文」：主页卡下面一张微微歪着的纸，像钉上去的 */
+.pf-pinned{flex-shrink:0;margin:1.8cqh 1.6cqw 0;position:relative;transform:rotate(-1.2deg)}
+.pf-pinned .toot{border-top:3px solid var(--brand);padding-top:1.6cqh}
+.pf-pinned .tx{font-weight:700;font-size:4.6cqw;line-height:1.6;color:var(--ink)}
+.bst.pin{display:flex;align-items:center;gap:1cqw;color:var(--brand-ink)}
+.bst.pin svg{width:3cqw;height:3cqw;fill:currentColor;transform:rotate(30deg)}
 .sum-persona{font-size:7cqw;font-weight:900;color:var(--brand-ink);margin:.6cqh 0 1cqh}
 .sum-closing{margin-top:3cqh;font-family:var(--serif);font-weight:500;font-size:4.4cqw;line-height:1.7}
 </style>
