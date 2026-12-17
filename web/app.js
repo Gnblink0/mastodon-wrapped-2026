@@ -299,6 +299,14 @@ function showConsent() {
   $('#replyBox').value = ''; $('#replyErr').classList.remove('on');
   show('consent');
 }
+// 下载 txt：内容太长时粘贴会被截断，改成在 AI 对话里上传文件
+$('#txtBtn').onclick = () => {
+  const blob = new Blob([prompt], { type: 'text/plain;charset=utf-8' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: '时间线倒带-2026-给AI.txt' });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  $('#pasteBox').classList.add('on');
+  toast('已下载：在 AI 对话里上传这个文件并发送', 5000);
+};
 $('#peekBtn').onclick = () => $('#peekBox').classList.toggle('on');
 $('#skipAi').onclick = () => startStory();
 
