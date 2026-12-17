@@ -61,17 +61,18 @@ function nameHtml(raw = '', emojis = [], suffix = '') {
   const s = raw.replace(/\s+/g, ' ').trim();
   const i = s.search(NAME_SEP), head = i > 0 ? s.slice(0, i) : '';
   const glue = t => suffix ? `<span class="nowrap">${t}${suffix}</span>` : t;
-  if ([...head].length < 2) return render(s) + suffix;
+  const who = (t, cls = '') => `<span class="who${cls}">${t}</span>`; // 分享时选「隐去身份」，.who 会变成色块
+  if ([...head].length < 2) return who(render(s)) + suffix;
   const deco = render(s.slice(i)).trim();
-  return deco ? render(head) + glue(`<span class="deco">${deco}</span>`) : glue(render(head));
+  return deco ? who(render(head)) + glue(who(deco, ' deco')) : glue(who(render(head)));
 }
 const avatarHtml = (p, cls = 'av') => `<div class="${cls}">${esc([...p.name][0] || '?')}${p.avatar ? `<img src="${esc(p.avatar)}" alt="" onerror="this.remove()">` : ''}</div>`;
 
 // 图钉图标（Material Symbols「push_pin」，Apache 2.0）
 const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 function toot(p, t, style = '') {
-  return `<div class="toot" style="${style}">${t.pinned ? `<div class="bst pin">${PIN_ICON}置顶嘟文</div>` : ''}${t.boostBy ? `<div class="bst">↻ ${esc(t.boostBy)} 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 ${esc(t.replyTo)}</div>` : ''}`
-    + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${p.html ?? esc(p.name)}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
+  return `<div class="toot" style="${style}">${t.pinned ? `<div class="bst pin">${PIN_ICON}置顶嘟文</div>` : ''}${t.boostBy ? `<div class="bst">↻ <span class="who">${esc(t.boostBy)}</span> 转嘟了</div>` : ''}${t.replyTo ? `<div class="bst">↩ 回复 <span class="who">${esc(t.replyTo)}</span></div>` : ''}`
+    + `<div class="hd">${avatarHtml(p)}<div class="nm"><span class="n">${p.html ?? `<span class="who">${esc(p.name)}</span>`}</span><small>${esc(p.acct)}</small></div><span class="tm">${esc(t.time)}${t.edited ? ' · 已编辑' : ''}</span></div>`
     + (t.cw ? `<div class="cw"><span>${esc(t.cw)}</span><button>展开</button></div>` : `<div class="tx">${t.html ?? esc(t.text).replace(/\n+/g, '<br>')}</div>`)
     + (t.alt ? '<div class="img"><b>ALT</b></div>' : '')
     + (t.fav != null ? `<div class="ft"><span>回复 <b>${t.reply}</b></span><span>转嘟 <b>${t.boost}</b></span><span>收藏 <b>${t.fav}</b></span></div>` : '')
@@ -448,7 +449,7 @@ function buildCards(d) {
     ${top.months ? `<div class="friend-bars">${monthBars(top.months, { highlight: peak, height: '8cqh' })}</div>` : ''}
     ${top.quote ? `<div class="first-toot friend-toot">${toot(meP, { replyTo: top.name, text: top.quote.text, time: `${md(top.quote.time)} ${hm(top.quote.time)}` })}</div>` : ''}
     ${rest.length ? `<div class="friends">${rest.map((p, i) => `<div class="fr"><span class="rk">${pad(i + 2)}</span>${avatarHtml(p, 'fav')}<div><b>${nameHtml(p.rawName || p.name, p.emojis)}</b><small>${esc(p.acct)}</small></div><span class="num">${p.count}<small>次</small></span></div>`).join('')}</div>` : ''}
-    <div class="quip">${cap('people', peak >= 0 ? `你们 ${peak + 1} 月聊得最多，那个月你回复了 TA ${top.months[peak]} 次。` : `这一年，你接${esc(top.name)}的话最多。`)}</div>` });
+    <div class="quip">${cap('people', peak >= 0 ? `你们 ${peak + 1} 月聊得最多，那个月你回复了 TA ${top.months[peak]} 次。` : `这一年，你接<span class="who">${esc(top.name)}</span>的话最多。`)}</div>` });
   }
 
 
@@ -554,9 +555,12 @@ document.onkeydown = e => { if (!$('#story').classList.contains('on')) return; i
 const siteUrl = () => location.origin + '/';
 let shareLink = '';
 // 默认生成短链接 /s/<id>；服务不可用时退回把数据放在 # 后面的长链接
+// 隐去身份：链接里不放账号（打开的人看到色块），图片里昵称、账号、头像变色块
+const anonOf = v => ({ ...v, n: '', nr: '', e: [], a: '', av: '' });
 async function shareLinkFor(withCard) {
   if (!withCard) return siteUrl();
-  const code = await encodeSummary(summaryOf(stats));
+  const v = summaryOf(stats);
+  const code = await encodeSummary($('#shareAnon').checked ? anonOf(v) : v);
   try { return `${siteUrl()}s/${await createShortLink(code)}`; }
   catch (e) { console.warn(e); return siteUrl() + SHARE_PREFIX + code; }
 }
@@ -564,16 +568,18 @@ function defaultShareText(v, link) {
   const who = v.p ? `「${v.p}」` : `一只${v.pf}`;
   return `我的毛象 2026 倒带完毕：今年的我是${who}${v.w ? `，年度关键词「${v.w}」` : ''}。一共发了 ${fmt(v.t)} 条嘟文、写下 ${fmt(v.c)} 字，收获 ${fmt(v.l)} 个喜欢${v.s >= 2 ? `，最长连续 ${v.s} 天每天都在嘟` : ''}。\n\n来倒带你的 2026 → ${link}\n\n#2026毛象年度总结`;
 }
-const closeShare = () => $('#shareSheet').classList.remove('on');
+const closeShare = () => { $('#shareSheet').classList.remove('on'); $('#cards').classList.remove('anon'); };
 $('#shareBtn').onclick = async () => {
+  $('#cards').classList.toggle('anon', $('#shareAnon').checked); // 面板后面的卡片也预览成色块
   shareLink = await shareLinkFor($('#shareCard').checked);
   $('#shareText').value = defaultShareText(summaryOf(stats), shareLink);
   $('#shareSheet').classList.add('on');
 };
 $('#shareBg').onclick = $('#shareClose').onclick = closeShare;
-// 切换是否附带汇总卡：只替换文字里的链接，保留用户改过的其他文字
-$('#shareCard').onchange = async e => {
-  const next = await shareLinkFor(e.target.checked);
+// 切换是否附带汇总卡 / 隐去身份：只替换文字里的链接，保留用户改过的其他文字
+$('#shareAnon').onchange = () => { $('#cards').classList.toggle('anon', $('#shareAnon').checked); $('#shareCard').onchange(); };
+$('#shareCard').onchange = async () => {
+  const next = await shareLinkFor($('#shareCard').checked);
   const t = $('#shareText').value;
   $('#shareText').value = t.includes(shareLink) ? t.split(shareLink).join(next) : `${t}\n${next}`;
   shareLink = next;
@@ -583,7 +589,7 @@ $('#shareMasto').onclick = () => window.open(`https://${data.instance}/share?tex
 
 let shotBusy = false;
 async function currentCardFile() {
-  const blob = await cardToBlob($('#cards .card.on'));
+  const blob = await cardToBlob($('#cards .card.on'), { anon: $('#shareAnon').checked });
   return new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
 }
 $('#shareImg').onclick = async () => {
@@ -613,10 +619,13 @@ async function showShared(hash) {
   let v;
   try { v = await decodeShareHash(hash); } catch (e) { console.error(e); }
   if (!v) return false;
+  const anon = !v.a; // 分享的人选了隐去身份：用占位文字撑出色块的长度
+  if (anon) Object.assign(v, { n: '某位嘟友', nr: '某位毛象嘟友', a: '@someone@mastodon' });
+  $('#sharedCard').classList.toggle('anon', anon);
   const render = () => { $('#sharedCard').innerHTML = profileCard(v); fitShared(); };
   render(); show('shared'); fitShared();
   // 新格式链接不带头像和昵称：先用首字母顶着，查到公开资料再换上
-  if (!v.av) lookupProfile(v.a).then(p => {
+  if (!v.av && !anon) lookupProfile(v.a).then(p => {
     if (!p) return;
     const name = p.nr.replace(/:[\w-]+:/g, '').trim();
     Object.assign(v, { nr: p.nr, e: p.e, av: p.av, n: name ? shortName(name) : v.n });

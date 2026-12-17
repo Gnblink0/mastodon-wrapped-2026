@@ -29,7 +29,12 @@ const SYSTEM = `你在为一位长毛象（Mastodon）中文用户写 2026 年�
 
 export class AIError extends Error {}
 
-const FORMAT = `只输出一个 JSON 对象，前后不要有任何其他文字，格式如下：
+// 要求放进一个 ```json 代码块：网页版 AI 会给代码块配「复制」按钮，复制下来的就是完整、干净的 JSON
+const FORMAT = `输出格式（必须严格遵守，否则网页读不出来）：
+- 只输出一个 \`\`\`json 代码块，里面是一个 JSON 对象；代码块前后不要写任何文字
+- 不要用 Markdown 标题、列表、加粗、表格等任何其他格式；不要加注释
+- 字符串里不要换行；引号用英文双引号，中文引号「」可以出现在字符串内容里
+格式如下：
 {"insights":[{"headline":"","body":"","signal_ids":["S1"],"quote":""}],"theme":{"word":"","line":"","from_words":[""]},"persona":{"title":"","line":"","reasons":["","",""]},"captions":{"total":"","clock":"","year":"","people":"","best":"","words":""},"keywords":[""],"closing":""}`;
 
 // 发送给模型的数据部分：信号用 JSON，嘟文每行一条，省掉 JSON 的引号开销
@@ -42,7 +47,7 @@ export function renderData(payload) {
 
 // 复制给任意 AI 的完整文字
 export function buildChatPrompt(payload) {
-  return `${SYSTEM}\n\n${FORMAT}\n\n${renderData(payload)}\n\n（以上是全部数据。请按要求只输出 JSON。）`;
+  return `${SYSTEM}\n\n${FORMAT}\n\n${renderData(payload)}\n\n（以上是全部数据。请只输出一个 \`\`\`json 代码块，不要写任何其他文字。）`;
 }
 
 // 解析用户贴回来的回答：容忍代码块、前后说明文字
