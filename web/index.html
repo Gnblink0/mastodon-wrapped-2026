@@ -278,6 +278,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .shared-card{margin:0 0 2.6cqh}
 #shared .sum-foot{display:none}
 #privacy>*,#consent>*{flex-shrink:0} /* 内容超高时滚动，别把按钮压扁 */
+#consent .paste{flex:1 0 auto} /* 粘贴框吃掉剩余高度：屏幕高时不留空，贴进来的长回答也看得更多 */
 #privacy .flab{margin-top:3cqh}
 .pv{margin:1cqh 0 0;padding-left:4.5cqw;font-size:3.5cqw;line-height:1.75;color:var(--sub)}
 .pv li+li{margin-top:.8cqh}
@@ -289,7 +290,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .paste.on{display:flex}
 .paste .steps{font-size:3.2cqw;line-height:1.75;color:var(--mute)}
 .paste .steps b{color:var(--ink)}
-.paste textarea{height:13cqh;border:0;border-radius:2cqw;background:#f4f4f6;padding:1.4cqh 3cqw;font:inherit;font-size:3.3cqw;line-height:1.6;resize:none;outline:0;color:var(--ink);flex:none}
+.paste textarea{flex:1 1 auto;min-height:13cqh;height:0;border:0;border-radius:2cqw;background:#f4f4f6;padding:1.4cqh 3cqw;font:inherit;font-size:3.3cqw;line-height:1.6;resize:none;outline:0;color:var(--ink)}
 .peek{font-size:inherit;font-family:inherit;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
 .peek-box{display:none;margin-top:1.2cqh;height:22cqh;flex:none;overflow:auto;background:#f4f4f6;border-radius:2cqw;padding:1.4cqh 3cqw;font-family:var(--mono);font-size:2.2cqw;line-height:1.5;white-space:pre-wrap;word-break:break-all}
 .peek-box.on{display:block}
