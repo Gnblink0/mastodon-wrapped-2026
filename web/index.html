@@ -299,6 +299,24 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .share-grid .btn{height:6cqh;font-size:3.4cqw;letter-spacing:.02em}
 .sheet-x{font-size:3.3cqw;color:var(--mute);padding:.6cqh 0}
 #shareBtn{font-weight:700;color:var(--fg)}
+/* 打赏 */
+.tip-link{margin-top:1.2cqh;font-size:2.9cqw;color:var(--mute);text-decoration:underline;text-underline-offset:.25em}
+.tip-intro{font-size:3.3cqw;line-height:1.7;color:var(--ink)}
+.tip-tabs{display:flex;padding:.5cqw;border-radius:2.4cqw;background:#f1f0f5}
+.tip-tabs.single{display:none}
+.tip-tabs button{flex:1;padding:1cqh 0;border-radius:2cqw;font-size:3.1cqw;font-weight:700;color:var(--mute)}
+.tip-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(24,23,29,.12)}
+.tip-pane{display:none;flex-direction:column;gap:1.2cqh}
+.tip-pane.on{display:flex}
+.tip-qr{display:flex;justify-content:center;gap:5cqw}
+.tip-qr figure{margin:0;text-align:center}
+.tip-qr img{width:32cqw;height:32cqw;border-radius:2cqw;box-shadow:0 0 0 1px var(--line);display:block}
+.tip-qr figcaption{margin-top:.8cqh;font-size:2.9cqw;font-weight:700}
+.tip-amts{display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:2cqw}
+.tip-amts button,.tip-custom{height:6cqh;border-radius:2cqw;box-shadow:inset 0 0 0 1px var(--line);font-family:var(--num);font-weight:700;font-size:3.6cqw;display:flex;align-items:center;justify-content:center}
+.tip-amts button.on,.tip-custom.on{background:var(--brand-soft);box-shadow:inset 0 0 0 1.5px var(--brand);color:var(--brand-ink)}
+.tip-custom{gap:1cqw;padding:0 2cqw;color:var(--mute)}
+.tip-custom input{width:100%;border:0;background:none;outline:0;font:inherit;color:var(--ink)}
 /* 图片底部的网址，只在存图时临时出现 */
 .wm{position:absolute;left:0;right:0;bottom:2.2cqh;text-align:center;font-family:var(--mono);font-size:2.4cqw;color:var(--sub);letter-spacing:.04em}
 .card.on>.wm{animation:none}
@@ -571,6 +589,29 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
         </div>
         <p class="note">「发到毛象」会打开你实例的发嘟页，文字已填好；想配图，先存图再在发嘟页添加。</p>
         <button class="sheet-x" id="shareClose">关闭</button>
+      </div>
+    </div>
+    <!-- 打赏面板 -->
+    <div class="sheet" id="tipSheet">
+      <div class="sheet-bg" id="tipBg"></div>
+      <div class="sheet-body">
+        <div class="flab">打赏作者</div>
+        <p class="tip-intro">时间线倒带是我一个人做的小项目：不收费、没有广告，你的嘟文也不会上传。如果它让你会心一笑，可以请我喝杯咖啡。</p>
+        <div class="tip-tabs" id="tipTabs"><button class="on" data-tab="cn">微信 / 支付宝</button><button data-tab="intl">海外 · 银行卡</button></div>
+        <div class="tip-pane on" data-pane="cn">
+          <div class="tip-qr">
+            <figure><img src="/tip-wechat.jpg" alt="微信收款码"><figcaption>微信</figcaption></figure>
+            <figure><img src="/tip-alipay.jpg" alt="支付宝收款码"><figcaption>支付宝</figcaption></figure>
+          </div>
+          <p class="note">在微信里可以长按识别；其他情况截图后用对应 App 扫码</p>
+        </div>
+        <div class="tip-pane" data-pane="intl">
+          <div class="tip-amts"><button data-amt="3">$3</button><button class="on" data-amt="5">$5</button><button data-amt="10">$10</button><label class="tip-custom">$<input id="tipCustom" type="number" min="1" max="999" inputmode="decimal" placeholder="其他"></label></div>
+          <button class="btn" id="tipPay">用 Stripe 打赏 $5 →</button>
+          <p class="note">跳转到 Stripe 安全付款，支持银行卡、Apple Pay、Google Pay</p>
+        </div>
+        <p class="note">打赏完全自愿，不影响任何功能。谢谢你！</p>
+        <button class="sheet-x" id="tipClose">关闭</button>
       </div>
     </div>
   </section>

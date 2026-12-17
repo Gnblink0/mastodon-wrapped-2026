@@ -512,7 +512,8 @@ function buildCards(d) {
   // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）
   list.push({ h: profileCard(summaryOf(d)) + `
     <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div>
-      ${d.ai ? '' : '<button class="ai-more" data-ai>想看更深的解析？让 AI 读一读 →</button>'}</div>` });
+      ${d.ai ? '' : '<button class="ai-more" data-ai>想看更深的解析？让 AI 读一读 →</button>'}
+      <button class="tip-link" data-tip>觉得有意思？打赏作者</button></div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
@@ -534,6 +535,7 @@ function renderStory() {
   $('#cards .card.on [data-share]')?.addEventListener('click', () => $('#shareBtn').click());
   // 没用 AI 的人：最后一页提示可以让 AI 读一读，点了回到 AI 页（沿用已经分析好的数据）
   $('#cards .card.on [data-ai]')?.addEventListener('click', () => showConsent());
+  $('#cards .card.on [data-tip]')?.addEventListener('click', openTip);
 }
 // 不自动播放：点左右两侧、左右滑动或方向键翻页
 function go(n) { const ni = idx + n; if (ni < 0 || ni >= cards.length) return; idx = ni; renderStory(); }
@@ -614,6 +616,41 @@ $('#shareNative').onclick = async () => {
   } catch (e) { if (e.name !== 'AbortError') toast('分享没有成功'); }
 };
 
+// ---------- 打赏：微信 / 支付宝收款码；海外走 Stripe（服务端没配置 Stripe 时只显示收款码） ----------
+let tipAmount = 5, intlChecked = false;
+const setTipAmount = n => { tipAmount = n; $('#tipPay').textContent = `用 Stripe 打赏 $${n} →`; };
+function switchTip(tab) {
+  document.querySelectorAll('#tipTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('.tip-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
+}
+async function openTip() {
+  $('#tipSheet').classList.add('on');
+  if (intlChecked) return;
+  intlChecked = true;
+  const ok = await fetch('/api/tip', { signal: AbortSignal.timeout(5000) }).then(r => r.ok && r.json()).then(r => r?.enabled).catch(() => false);
+  $('#tipTabs').classList.toggle('single', !ok); // 海外不可用：只剩收款码，不显示切换
+}
+document.querySelectorAll('#tipTabs button').forEach(b => b.onclick = () => switchTip(b.dataset.tab));
+document.querySelectorAll('.tip-amts button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tip-amts button, .tip-custom').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); $('#tipCustom').value = ''; setTipAmount(+b.dataset.amt);
+});
+$('#tipCustom').oninput = e => {
+  const n = Math.round(+e.target.value);
+  if (!n) return;
+  document.querySelectorAll('.tip-amts button').forEach(x => x.classList.remove('on'));
+  $('.tip-custom').classList.add('on'); setTipAmount(Math.min(999, Math.max(1, n)));
+};
+$('#tipPay').onclick = async () => {
+  $('#tipPay').disabled = true;
+  try {
+    const r = await fetch('/api/tip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: tipAmount }) }).then(r => r.json());
+    if (r.url) location.href = r.url; else toast(r.error || '暂时打不开付款页，可以用微信 / 支付宝');
+  } catch { toast('暂时打不开付款页，可以用微信 / 支付宝'); }
+  finally { $('#tipPay').disabled = false; }
+};
+$('#tipBg').onclick = $('#tipClose').onclick = () => $('#tipSheet').classList.remove('on');
+
 // 别人打开分享链接：只读展示汇总卡
 async function showShared(hash) {
   let v;
@@ -655,6 +692,8 @@ async function boot() {
   catch (e) { showLanding(); landErr(e.message); }
 }
 // 带分享码打开时先展示别人的汇总卡；点「倒带我的 2026」再进入正常流程
+// Stripe 付款完成后回来
+if (new URLSearchParams(location.search).get('tip') === 'thanks') { history.replaceState(null, '', siteUrl()); setTimeout(() => toast('收到你的打赏啦，谢谢你！', 5000), 600); }
 const shortId = location.pathname.match(/^\/s\/([\w-]{7})\/?$/)?.[1];
 const sharedCode = /^#[rs]=/.test(location.hash) && location.hash;
 $('#sharedGo').onclick = () => { history.replaceState(null, '', siteUrl()); boot(); };
