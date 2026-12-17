@@ -512,7 +512,7 @@ function buildCards(d) {
   // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）
   list.push({ h: profileCard(summaryOf(d)) + `
     <div class="sum-share no-shot${d.ai ? '' : ' two'}"><button class="btn" data-share>分享我的 2026 →</button>${d.ai ? '' : '<button class="btn line" data-ai>让 AI 读一读</button>'}</div>
-    <div class="credit no-shot">来自一只北极熊 · <button data-tip>打赏</button></div>` });
+    <div class="credit no-shot">觉得有意思？<button data-tip>打赏作者</button></div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
@@ -682,6 +682,8 @@ function fitSummary() { const c = $('#cards .card.on'); if (c?.querySelector('.s
 const refit = () => { fitShared(); fitSummary(); };
 addEventListener('resize', refit);
 document.fonts?.ready.then(refit);
+// 中文字体按字分片、用到才下载：新的字加载完后文字会变高，要重新算一次
+document.fonts?.addEventListener?.('loadingdone', refit);
 
 // ---------- 启动：只有从授权页回来时才自动拉取；刷新则停在落地页 ----------
 const prev = getSession();
