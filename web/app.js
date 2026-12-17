@@ -589,7 +589,18 @@ $('#shareCard').onchange = async () => {
   shareLink = next;
 };
 $('#shareCopy').onclick = async () => toast(await copyText($('#shareText').value) ? '已复制，去粘贴吧' : '复制失败，请手动选中文字复制');
-$('#shareMasto').onclick = () => window.open(`https://${data.instance}/share?text=${encodeURIComponent($('#shareText').value)}`, '_blank', 'noopener');
+// 发到毛象：实例的发嘟页没法接收外部图片，所以先把分享图放进剪贴板，再打开填好文字的发嘟页，粘贴一下就附上了。
+// 复制和打开都要在点击的当下发生（浏览器只在用户操作时允许），图片用 Promise 交给剪贴板
+$('#shareMasto').onclick = () => {
+  let copied = Promise.resolve(false);
+  try {
+    if (window.ClipboardItem && navigator.clipboard?.write) {
+      copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': currentCardFile().then(f => f) })]).then(() => true, () => false);
+    }
+  } catch {}
+  window.open(`https://${data.instance}/share?text=${encodeURIComponent($('#shareText').value)}`, '_blank', 'noopener');
+  copied.then(ok => toast(ok ? '分享图已复制：在发嘟框里粘贴就能附上' : '图片没能复制，可以先「保存图片」再在发嘟页添加', 6000));
+};
 
 // 分享图：打开面板（或切换「隐去身份」）时就生成并显示，保存 / 系统分享直接用这张
 let shot = null; // { key, file, url }
