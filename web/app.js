@@ -428,7 +428,7 @@ function buildCards(d) {
     <div class="hero acc" style="font-size:36cqw;margin-top:4cqh">2026</div>
     <div class="title" style="margin-top:4cqh">${nameHtml(d.rawName || d.name, d.emojis, '，')}<br>你的 2026，<br>倒带完毕。</div>
     <div class="cover-stack"><i></i><i></i><div class="toot"><div class="hd">${avatarHtml(meP)}<div class="nm"><span class="n">${myName}</span><small>${esc(d.acct)}</small></div><span class="tm">${fmt(d.total)} 条</span></div><b></b><b></b><b></b></div></div>
-    <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页 · 点右侧或左滑翻页</div></div>` });
+    <div class="endrow" style="margin-top:3cqh"><div class="note">数据截至 ${asOf} · 共 ${list.length + 1} 页<span class="no-shot"> · 点右侧或左滑翻页</span></div></div>` });
   return list;
 }
 

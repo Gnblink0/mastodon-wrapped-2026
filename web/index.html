@@ -181,7 +181,7 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .big-word{display:flex;align-items:baseline;gap:4cqw;margin-top:2.5cqh}
 .big-word b{font-size:28cqw;font-weight:900;line-height:1;color:var(--brand-ink)}
 .chips{display:flex;flex-wrap:wrap;gap:1.8cqw;margin-top:2.5cqh}
-.chips>span{background:#fff;border-radius:1.8cqw;padding:1cqh 3cqw;font-size:3.8cqw;font-weight:700;box-shadow:0 1px 0 var(--line)}
+.chips>span{white-space:nowrap;background:#fff;border-radius:1.8cqw;padding:1cqh 3cqw;font-size:3.8cqw;font-weight:700;box-shadow:0 1px 0 var(--line)}
 .chips span .num{font-size:3cqw;color:var(--mute);margin-left:1.4cqw;font-weight:600}
 .tags{margin-top:2.2cqh;font-size:3.5cqw;color:var(--sub);line-height:1.8}
 .verdict{font-weight:900;line-height:1.12;letter-spacing:-.01em;margin-top:3cqh}
@@ -361,7 +361,11 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 .deco img.emo{height:1.4em;vertical-align:-.3em}
 .pf-acct{font-family:var(--mono);font-size:2.7cqw;color:var(--mute);margin-top:.3cqh}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
-.pf-counts span{white-space:nowrap} /* 数字和单位不拆开（存图时字宽略有出入） */
+/* 存图时字宽会比屏幕上略宽，数字和单位、词和次数一律不拆行，否则图片里会错位 */
+.num,.pf-counts span,.top-count,.total-n span,.axis span,.stamp small,.endrow .note{white-space:nowrap}
+/* 存图时：社交圈列表不滚动，只放前 3 名；翻页提示不进图片 */
+.shooting .friends{overflow:visible;max-height:none;-webkit-mask-image:none;mask-image:none;padding-bottom:0}
+.shooting .fr:nth-child(n+4){display:none}
 .pf-counts{display:flex;flex-wrap:wrap;column-gap:5cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
 .pf-counts b{color:var(--ink);font-size:4.6cqw;margin-right:1cqw}
 .pf-counts b small{font-family:var(--sans);font-size:3cqw}
