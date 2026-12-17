@@ -320,11 +320,23 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .ins-toot .tx{-webkit-line-clamp:4;font-size:4cqw}
 .toot mark{background:linear-gradient(transparent 55%,#d9d8ff 55%);color:inherit;padding:0 .2em}
 .ins-q{margin-top:3.5cqh;font-family:var(--serif);font-weight:500;font-size:4.3cqw;line-height:1.75;padding-left:3.5cqw;border-left:3px solid var(--brand)}
-.persona-line{margin-top:3cqh;font-family:var(--serif);font-weight:500;font-size:4.8cqw;line-height:1.75}
-.reasons{margin-top:3.5cqh;border-top:1px solid var(--rule)}
-.reasons div{display:grid;grid-template-columns:8cqw 1fr;padding:1.6cqh 0;border-bottom:1px solid var(--rule);font-size:3.7cqw;line-height:1.6}
+/* 年度人格「鉴定书」：白纸卡 + 斜盖的圆章 */
+.cert{position:relative;margin-top:1.8cqh;background:#fff;color:var(--ink);border-radius:3cqw;padding:2.4cqh 6cqw 2.6cqh;box-shadow:0 1px 0 var(--line),0 14px 34px rgba(28,25,56,.10)}
+.cert-hd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:2.4cqw;letter-spacing:.08em;color:var(--mute);padding-bottom:1.4cqh;border-bottom:1px dashed var(--line)}
+.cert-title{font-weight:900;line-height:1.15;color:var(--brand-ink);margin-top:2cqh;letter-spacing:-.01em}
+.cert-line{margin-top:1.6cqh;font-family:var(--serif);font-weight:500;font-size:4.1cqw;line-height:1.75}
+.cert-ft{display:flex;align-items:center;gap:2.4cqw;margin-top:2.2cqh;padding-top:1.6cqh;border-top:1px dashed var(--line);padding-right:20cqw}
+.cert-ft .fav{width:8cqw;height:8cqw;font-size:3.4cqw;flex:none}
+.cert-ft>div{min-width:0}
+.cert-ft b{display:block;font-size:3.4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cert-ft small{display:block;font-family:var(--mono);font-size:2.3cqw;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp{position:absolute;right:4.5cqw;bottom:.6cqh;width:17cqw;height:17cqw;border-radius:50%;border:.7cqw solid var(--brand-ink);box-shadow:inset 0 0 0 .5cqw #fff,inset 0 0 0 .8cqw var(--brand-ink);color:var(--brand-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-14deg);opacity:.82;mix-blend-mode:multiply}
+.stamp small{font-size:2cqw;font-weight:700;letter-spacing:.08em;line-height:1.3}
+.stamp b{font-family:var(--num);font-size:5cqw;line-height:1.05;letter-spacing:-.02em}
+.reasons{margin-top:1cqh;border-top:1px solid var(--rule)}
+.reasons div{display:grid;grid-template-columns:8cqw 1fr;padding:1.3cqh 0;border-bottom:1px solid var(--rule);font-size:3.5cqw;line-height:1.6}
 .reasons div:last-child{border-bottom:0}
-.reasons span{font-family:var(--num);font-weight:700;color:var(--sub)}
+.reasons span{font-family:var(--num);font-weight:700;color:var(--brand-ink)}
 .theme{text-align:center}
 .theme-word{font-weight:900;line-height:1.1;color:var(--brand-ink);margin-top:1cqh;letter-spacing:.02em}
 .theme-line{margin:1.6cqh auto 0;max-width:74cqw;font-family:var(--serif);font-weight:500;font-size:4.3cqw;line-height:1.7}

@@ -406,11 +406,17 @@ function buildCards(d) {
     <div class="tags">${[...d.tags, ...d.emoji].map(esc).join('　')}</div>
     <div class="quip">${cap('words', `「${esc(wordText(words[0][0]))}」是你今年说得最多的词。`)}</div>` });
 
-  if (ai.persona) list.push({ cls: 'brand', h: `
+  // 年度人格：做成一张盖了章的「鉴定书」纸卡，依据列在下面
+  if (ai.persona) list.push({ cls: 'soft', h: `
     <div class="lab">AI 读完你的 2026，觉得你是</div>
-    <div class="verdict" style="font-size:${Math.min(15, 84 / [...ai.persona.title].length).toFixed(1)}cqw">${esc(ai.persona.title)}</div>
-    ${ai.persona.line ? `<div class="persona-line">${esc(ai.persona.line)}</div>` : ''}
-    ${ai.persona.reasons?.length ? `<div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
+    <div class="cert">
+      <div class="cert-hd"><span>年度人格鉴定</span><span>No.2026</span></div>
+      <div class="cert-title" style="font-size:${Math.min(12.5, 68 / [...ai.persona.title].length).toFixed(1)}cqw">${esc(ai.persona.title)}</div>
+      ${ai.persona.line ? `<div class="cert-line">${esc(ai.persona.line)}</div>` : ''}
+      <div class="cert-ft">${avatarHtml(meP, 'fav')}<div><b>${myName}</b><small>${esc(d.acct)}</small></div></div>
+      <div class="stamp"><small>时间线倒带</small><b>2026</b><small>已鉴定</small></div>
+    </div>
+    ${ai.persona.reasons?.length ? `<div class="lab" style="margin-top:3cqh">鉴定依据</div><div class="reasons">${ai.persona.reasons.map((r, i) => `<div><span>${pad(i + 1)}</span>${esc(r)}</div>`).join('')}</div>` : ''}` });
 
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
   list.push({ h: profileCard(summaryOf(d)) });
