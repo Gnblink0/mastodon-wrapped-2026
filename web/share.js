@@ -106,11 +106,45 @@ export async function cardToBlob(card, { anon = false } = {}) {
   card.append(wm); // 图片底部带上网址，截完就移除
   card.classList.add('shooting'); // 存图时隐藏分享按钮等界面元素
   if (anon) card.classList.add('anon');
-  // 按钮隐藏后空间够了，截图期间先取消缩放，图片按原尺寸排版
-  const zoomed = [...card.querySelectorAll('[style*="zoom"]')].map(el => [el, el.style.zoom]);
-  zoomed.forEach(([el]) => { el.style.zoom = ''; });
+  let unlock = () => {};
   try {
     const font = { cssText: await fontCssFor(card.textContent + '✓·→') };
+    await document.fonts?.ready;
+    unlock = lockLines(card); // 按屏幕上此刻的换行位置把每一行固定住，生成的图片和屏幕一模一样
     return await domToBlob(card, { scale: 1080 / card.offsetWidth, type: 'image/png', font, timeout: 15000, fetchFn: viaRelay });
-  } finally { wm.remove(); card.classList.remove('shooting'); if (anon) card.classList.remove('anon'); zoomed.forEach(([el, z]) => { el.style.zoom = z; }); }
+  } finally { unlock(); wm.remove(); card.classList.remove('shooting'); if (anon) card.classList.remove('anon'); }
+}
+
+// 生成图片时浏览器会把文字重新排一遍，字宽稍有出入就会在别处换行，导致错位。
+// 这里先量出每段文字在屏幕上实际的换行位置，把每一行包成不换行的片段、行尾插入 <br>，截完再还原。
+function lockLines(root) {
+  const undo = [], range = document.createRange();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.nodeValue.trim() && n.parentElement?.offsetParent !== null ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+  });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue, cuts = [];
+    let offset = 0, lastTop = null;
+    for (const ch of text) {
+      range.setStart(node, offset); range.setEnd(node, offset + ch.length);
+      const r = [...range.getClientRects()].at(-1);
+      // 新的一行：这个字比上一个字明显靠下（半个行高以上；卡片微微倾斜时同一行的字高差很小，不会误判）
+      if (r && r.width > 0) { if (lastTop !== null && r.top > lastTop + r.height / 2) cuts.push(offset); lastTop = r.top; }
+      offset += ch.length;
+    }
+    const frag = document.createDocumentFragment(), parts = [];
+    let from = 0;
+    for (const cut of [...cuts, text.length]) {
+      if (from > 0) { const br = document.createElement('br'); frag.append(br); }
+      // .ll：自身样式全部清空、只继承父元素（见 index.html），免得被「.xx span」之类的规则误伤
+      const span = Object.assign(document.createElement('span'), { className: 'll', textContent: text.slice(from, cut) });
+      frag.append(span); parts.push(span);
+      from = cut;
+    }
+    const first = frag.firstChild;
+    node.replaceWith(frag);
+    undo.push(() => { first.before(node); for (const el of parts) { el.previousSibling?.nodeName === 'BR' && el.previousSibling.remove(); el.remove(); } });
+  }
+  return () => undo.reverse().forEach(f => f());
 }

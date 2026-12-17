@@ -367,11 +367,11 @@ function profileCard(v) {
         <div class="pf-acct">${esc(v.a)}</div>
         ${v.p ? `<div class="pf-badge">${esc(v.p)}</div>` : ''}
         <div class="pf-bio">${v.pl ? esc(v.pl) : v.p ? `今年的我是「${esc(v.p)}」。` : `今年的我是一只${esc(v.pf)}。`}</div>
-        ${v.w ? `<div class="pf-tag"><span>#${esc(v.w)}</span><small>年度关键词</small></div>` : ''}
         <div class="pf-counts">
           <span><b class="num">${fmt(v.t)}</b>嘟文</span>
           <span><b class="num">${wan(v.c)}</b>字</span>
           <span><b class="num">${wan(v.l)}</b>喜欢</span>
+          ${v.w ? `<span class="pf-kw"><b>#${esc(v.w)}</b>关键词</span>` : ''}
         </div>
         <div class="pf-fields">
           ${field('最活跃时间', hourName(v.h))}
@@ -608,6 +608,7 @@ const shotKey = () => `${idx}|${$('#shareAnon').checked}`;
 async function currentCardFile() {
   const key = shotKey();
   if (shot?.key === key) return shot.file;
+  await document.fonts?.ready; fitSummary(); // 字体还没下完就截，文字会偏宽、换行不同；先等字体，再按最终排版截
   const blob = await cardToBlob($('#cards .card.on'), { anon: $('#shareAnon').checked });
   const file = new File([blob], `时间线倒带-2026-${pad(idx + 1)}.png`, { type: 'image/png' });
   if (shot) URL.revokeObjectURL(shot.url);
@@ -623,13 +624,21 @@ async function previewShot() {
   try { await job; if (shotJob === job && shot?.key === key) { $('#shotImg').src = shot.url; box.classList.add('ready'); } }
   catch (e) { console.error(e); if (shotJob === job) $('#shotWait').textContent = '图片生成失败，可以直接截屏'; }
 }
+// 手机：用系统分享面板（里面有「存储图像 / 保存到相册」）；电脑：直接下载
+const isPhone = matchMedia('(pointer: coarse)').matches && !!navigator.canShare;
+if (isPhone) { $('#shareImg').textContent = '保存到相册'; $('#shotHint').textContent = '在弹出的面板里选「存储图像」，或长按图片保存'; }
 $('#shareImg').onclick = async () => {
   try {
     const file = await currentCardFile();
+    if (isPhone && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast('没能打开分享面板，可以长按图片保存'); }
+      return;
+    }
     const a = Object.assign(document.createElement('a'), { href: shot.url, download: file.name });
     a.click(); toast('图片已保存');
   } catch (e) { console.error(e); toast('图片生成失败，可以直接截屏'); }
 };
+
 // 手机上调起系统分享：能带图就带图，否则只分享文字和链接
 $('#shareNative').onclick = async () => {
   const text = $('#shareText').value;

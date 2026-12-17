@@ -311,10 +311,8 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 #shareBtn{font-weight:700;color:var(--fg)}
 /* 打赏 */
 .pf-badge{display:inline-block;margin-top:1cqh;padding:.4cqh 2.2cqw;border-radius:1.2cqw;background:var(--brand-soft);color:var(--brand-ink);font-size:3cqw;font-weight:700;box-shadow:inset 0 0 0 1px rgba(99,100,255,.25)}
-/* 年度关键词：做成毛象主页上的「精选标签」 */
-.pf-tag{display:flex;align-items:baseline;gap:2cqw;margin-top:1.4cqh}
-.pf-tag span{font-weight:900;font-size:4.4cqw;color:var(--brand-ink)}
-.pf-tag small{font-size:2.6cqw;color:var(--mute)}
+/* 年度关键词：和嘟文、字、喜欢排在同一行，用品牌色的话题标签样式区分 */
+.pf-counts .pf-kw b{color:var(--brand-ink);font-family:var(--sans);font-weight:900;letter-spacing:0}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
 .sum-share{margin-top:2.4cqh;position:relative;z-index:4;pointer-events:auto;display:grid;gap:2.4cqw}
 .sum-share.two{grid-template-columns:1.5fr 1fr}
@@ -339,6 +337,9 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .tip-custom{gap:1cqw;padding:0 2cqw;color:var(--mute)}
 .tip-custom input{width:100%;border:0;background:none;outline:0;font:inherit;color:var(--ink)}
 /* 图片底部的网址，只在存图时临时出现 */
+/* 存图时用来固定换行的片段：不带任何自身样式，完全继承父元素，一行之内不换行 */
+.ll{all:unset!important;white-space:nowrap!important}
+.card.shooting{padding-bottom:8cqh} /* 存图时底部给网址留位置，内容不会压到它 */
 .wm{position:absolute;left:0;right:0;bottom:2.2cqh;text-align:center;font-family:var(--mono);font-size:2.4cqw;color:var(--sub);letter-spacing:.04em}
 .card.on>.wm{animation:none}
 /* 分享链接打开后的只读页 */
@@ -445,7 +446,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 /* 存图时：社交圈列表不滚动，只放前 3 名；翻页提示不进图片 */
 .shooting .friends{overflow:visible;max-height:none;-webkit-mask-image:none;mask-image:none;padding-bottom:0}
 .shooting .fr:nth-child(n+4){display:none}
-.pf-counts{display:flex;flex-wrap:wrap;column-gap:5cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
+.pf-counts{display:flex;flex-wrap:wrap;column-gap:3.6cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
 .pf-counts b{color:var(--ink);font-size:4.6cqw;margin-right:1cqw}
 .pf-counts b small{font-family:var(--sans);font-size:3cqw}
 .pf-fields{margin-top:1.8cqh;border:1px solid var(--line);border-radius:2cqw;overflow:hidden}
@@ -598,7 +599,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
           <div class="shot-acts">
             <button class="btn" id="shareImg">保存图片</button>
             <button class="btn line" id="shareNative">更多分享方式</button>
-            <p class="note">手机上也可以长按图片保存</p>
+            <p class="note" id="shotHint">手机上也可以长按图片保存</p>
           </div>
         </div>
         <textarea id="shareText" spellcheck="false"></textarea>
