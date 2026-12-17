@@ -313,7 +313,8 @@ button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 /* 打赏 */
 .pf-badge{display:inline-block;margin-top:1cqh;padding:.4cqh 2.2cqw;border-radius:1.2cqw;background:var(--brand-soft);color:var(--brand-ink);font-size:3cqw;font-weight:700;box-shadow:inset 0 0 0 1px rgba(99,100,255,.25)}
 /* 年度关键词：和嘟文、字、喜欢排在同一行，用品牌色的话题标签样式区分 */
-.pf-counts .pf-kw b{color:var(--brand-ink);font-family:var(--sans);font-weight:900;letter-spacing:0}
+.pf-counts span{display:inline-flex;align-items:baseline}
+.pf-counts .pf-kw b{color:var(--brand-ink);font-family:var(--sans);font-weight:900;font-size:4.2cqw;letter-spacing:0}
 .pf-bio{font-size:3.7cqw;line-height:1.6;margin-top:1.2cqh}
 .sum-share{margin-top:2.4cqh;position:relative;z-index:4;pointer-events:auto;display:grid;gap:2.4cqw}
 .sum-share.two{grid-template-columns:1.5fr 1fr}
@@ -447,7 +448,7 @@ img.emo{height:1.15em;width:auto;vertical-align:-.22em;margin:0 .06em}
 /* 存图时：社交圈列表不滚动，只放前 3 名；翻页提示不进图片 */
 .shooting .friends{overflow:visible;max-height:none;-webkit-mask-image:none;mask-image:none;padding-bottom:0}
 .shooting .fr:nth-child(n+4){display:none}
-.pf-counts{display:flex;flex-wrap:nowrap;column-gap:3cqw;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
+.pf-counts{display:flex;flex-wrap:nowrap;align-items:baseline;column-gap:3cqw;line-height:1.2;margin-top:1.4cqh;font-size:3.3cqw;color:var(--mute)}
 .pf-counts b{color:var(--ink);font-size:4.6cqw;margin-right:1cqw}
 .pf-counts b small{font-family:var(--sans);font-size:3cqw}
 .pf-fields{margin-top:1.8cqh;border:1px solid var(--line);border-radius:2cqw;overflow:hidden}
