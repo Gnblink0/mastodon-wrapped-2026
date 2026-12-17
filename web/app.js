@@ -511,9 +511,8 @@ function buildCards(d) {
   // 最后一页：做成毛象个人主页的样子——横幅、头像、简介、计数、资料字段
   // 最后一页底部放显眼的分享按钮；存图时隐藏（no-shot）
   list.push({ h: profileCard(summaryOf(d)) + `
-    <div class="sum-share no-shot"><button class="btn" data-share>分享我的 2026 →</button><div class="note">存图 · 发到毛象 · 复制链接</div>
-      ${d.ai ? '' : '<button class="ai-more" data-ai>想看更深的解析？让 AI 读一读 →</button>'}
-      <div class="credit">来自一只北极熊 · <button data-tip>打赏</button></div></div>` });
+    <div class="sum-share no-shot${d.ai ? '' : ' two'}"><button class="btn" data-share>分享我的 2026 →</button>${d.ai ? '' : '<button class="btn line" data-ai>让 AI 读一读</button>'}</div>
+    <div class="credit no-shot">来自一只北极熊 · <button data-tip>打赏</button></div>` });
 
   list.unshift({ cls: 'brand', h: `
     <div class="lab">MASTODON · 2026 年度总结</div>
