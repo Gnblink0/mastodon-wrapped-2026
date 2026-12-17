@@ -3,7 +3,7 @@ import { loadArchive, saveArchive, clearArchive } from './store.js';
 import { computeStats, stripHtml, SHOWABLE } from './stats.js';
 import { buildPayload } from './signals.js';
 import { buildChatPrompt, parseReply } from './ai.js';
-import { encodeSummary, decodeSummary, cardToBlob, SHARE_PREFIX } from './share.js';
+import { encodeSummary, decodeShareHash, lookupProfile, cardToBlob, SHARE_PREFIX } from './share.js';
 
 const $ = s => document.querySelector(s);
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -511,9 +511,20 @@ $('#shareNative').onclick = async () => {
 };
 
 // 别人打开分享链接：只读展示汇总卡
-async function showShared(code) {
-  try { $('#sharedCard').innerHTML = profileCard(await decodeSummary(code)); show('shared'); fitShared(); return true; }
-  catch (e) { console.error(e); return false; }
+async function showShared(hash) {
+  let v;
+  try { v = await decodeShareHash(hash); } catch (e) { console.error(e); }
+  if (!v) return false;
+  const render = () => { $('#sharedCard').innerHTML = profileCard(v); fitShared(); };
+  render(); show('shared'); fitShared();
+  // 新格式链接不带头像和昵称：先用首字母顶着，查到公开资料再换上
+  if (!v.av) lookupProfile(v.a).then(p => {
+    if (!p) return;
+    const name = p.nr.replace(/:[\w-]+:/g, '').trim();
+    Object.assign(v, { nr: p.nr, e: p.e, av: p.av, n: name ? shortName(name) : v.n });
+    render();
+  }).catch(() => {});
+  return true;
 }
 // 一屏放下：内容超出时把整张卡等比缩小（称号、结束语长短不一，屏幕也有矮有高）
 function fitBox(container, box) {
@@ -537,7 +548,7 @@ async function boot() {
   catch (e) { showLanding(); landErr(e.message); }
 }
 // 带分享码打开时先展示别人的汇总卡；点「倒带我的 2026」再进入正常流程
-const sharedCode = location.hash.startsWith(SHARE_PREFIX) && location.hash.slice(SHARE_PREFIX.length);
+const sharedCode = /^#[rs]=/.test(location.hash) && location.hash;
 $('#sharedGo').onclick = () => { history.replaceState(null, '', siteUrl()); boot(); };
 if (!sharedCode) boot();
 else showShared(sharedCode).then(ok => { if (!ok) { history.replaceState(null, '', siteUrl()); boot(); } });

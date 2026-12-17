@@ -3,28 +3,59 @@
 //   存图：用 modern-screenshot 把当前卡片渲染成 1080 宽的 PNG，全程在浏览器里完成
 
 const SHOT_URL = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.mjs';
-export const SHARE_PREFIX = '#s=';
+// #r= 是新格式：只放账号、称号、关键词、数字和结束语，按固定顺序排成数组；头像、昵称、自定义表情打开时再去实例的公开资料里查，链接短一半多
+// #s= 是旧格式（带头像和表情图片地址的对象），已经发出去的旧链接照样能打开
+export const SHARE_PREFIX = '#r=';
+const LEGACY_PREFIX = '#s=';
 
 const toB64url = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const fromB64url = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 export async function encodeSummary(v) {
-  return toB64url(await pipe(new TextEncoder().encode(JSON.stringify(v)), new CompressionStream('deflate-raw')));
+  const arr = [v.a.replace(/^@/, ''), v.p, v.p ? '' : v.pf, v.w, v.t, v.c, v.l, v.h, v.m, v.s, v.cl];
+  const raw = new TextEncoder().encode(JSON.stringify(arr));
+  const packed = await pipe(raw, new CompressionStream('deflate-raw'));
+  // 内容很短时压缩反而更长；不压缩的用「.」开头区分（「.」不在 base64url 字符集里）
+  return packed.length < raw.length ? toB64url(packed) : '.' + toB64url(raw);
 }
 
 // 链接是别人构造的，按不可信输入处理：只取已知字段、限制长度和取值范围；页面渲染时还会再转义一次
-export async function decodeSummary(code) {
-  const o = JSON.parse(new TextDecoder().decode(await pipe(fromB64url(code), new DecompressionStream('deflate-raw'))));
-  const str = (x, n) => typeof x === 'string' ? [...x].slice(0, n).join('') : '';
-  const num = (x, max = 1e9) => Number.isFinite(+x) ? Math.min(max, Math.max(0, Math.round(+x))) : 0;
+const str = (x, n) => typeof x === 'string' ? [...x].slice(0, n).join('') : '';
+const num = (x, max = 1e9) => Number.isFinite(+x) ? Math.min(max, Math.max(0, Math.round(+x))) : 0;
+const HTTPS = /^https:\/\/[^\s"'<>]+$/;
+const ACCT = /^@?([\w.-]{1,64})@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/i;
+function clean(o) {
+  const a = ACCT.test(o.a) ? '@' + o.a.replace(/^@/, '') : '';
   return {
-    n: str(o.n, 30), nr: str(o.nr, 60), a: str(o.a, 80),
-    e: (Array.isArray(o.e) ? o.e : []).slice(0, 4).filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && /^https:\/\/[^\s"'<>]+$/.test(x[1])).map(([c, u]) => [c, str(u, 300)]),
-    av: /^https:\/\/[^\s"'<>]+$/.test(o.av) ? str(o.av, 500) : '',
+    n: str(o.n, 30) || (a && a.split('@')[1]), nr: str(o.nr, 60), a,
+    e: (Array.isArray(o.e) ? o.e : []).slice(0, 10).filter(x => Array.isArray(x) && /^[\w-]{1,40}$/.test(x[0]) && HTTPS.test(x[1])).map(([c, u]) => [c, str(u, 300)]),
+    av: HTTPS.test(o.av) ? str(o.av, 500) : '',
     p: str(o.p, 20), pf: str(o.pf, 12), w: str(o.w, 8),
     t: num(o.t), c: num(o.c), l: num(o.l), h: num(o.h, 23), m: Math.max(1, num(o.m, 12)), s: num(o.s, 366), cl: str(o.cl, 60),
   };
+}
+export async function decodeShareHash(hash) {
+  const legacy = hash.startsWith(LEGACY_PREFIX);
+  if (!legacy && !hash.startsWith(SHARE_PREFIX)) return null;
+  const code = hash.slice(3);
+  const bytes = code.startsWith('.') ? fromB64url(code.slice(1)) : await pipe(fromB64url(code), new DecompressionStream('deflate-raw'));
+  const o = JSON.parse(new TextDecoder().decode(bytes));
+  if (legacy) return clean(o);
+  if (!Array.isArray(o)) throw new Error('bad share link');
+  const [a, p, pf, w, t, c, l, h, m, s, cl] = o;
+  return clean({ a: typeof a === 'string' ? a : '', p, pf, w, t, c, l, h, m, s, cl });
+}
+
+// 打开分享链接时，去对方实例的公开接口查头像、昵称和自定义表情（不需要登录；查不到就用首字母）
+export async function lookupProfile(acct) {
+  const m = ACCT.exec(acct || '');
+  if (!m) return null;
+  const res = await fetch(`https://${m[2]}/api/v1/accounts/lookup?acct=${encodeURIComponent(m[1])}`, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return null;
+  const x = await res.json();
+  return clean({ ...x, a: acct, nr: x.display_name || x.username, n: '', av: x.avatar || x.avatar_static,
+    e: (x.emojis || []).map(e => [e.shortcode, e.url || e.static_url]) });
 }
 
 // 中文字体被 Google Fonts 拆成上百个按字符范围划分的小文件，全嵌进图片会很慢；只挑出卡片上真正用到的字所在的那几个
